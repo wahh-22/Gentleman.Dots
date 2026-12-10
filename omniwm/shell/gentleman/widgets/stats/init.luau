@@ -5,7 +5,6 @@ local look = require("../lib/look")
 local stats = require("../lib/stats")
 local night = require("../lib/night")
 
-local METER_TAGS = { cpu = "CPU", memory = "MEM" }
 
 local function meter(ctx, entry, variant: string)
     local color = if entry.hot then "warning" else "accent"
@@ -23,8 +22,10 @@ local function meter(ctx, entry, variant: string)
     if variant == "graph" then
         return ui.row{ gap = 5 * scale, glyph, stats.sparkline(entry.history, 34 * scale, 16 * scale, color), reading }
     end
-    -- gentleman profile: Night City meter shared with the AI quota readout.
-    return night.meter(METER_TAGS[entry.key] or string.upper(entry.key), entry.value, night.usageTint(entry.value))
+    -- gentleman profile: Night City meter shared with the AI quota readout, kept
+    -- distinct from it: original icon, violet cells and a % suffix.
+    return night.meter(nil, entry.value, night.usageTint(entry.value),
+        { icon = glyph, color = "secondaryAccent", suffix = "%" })
 end
 
 function render(ctx)

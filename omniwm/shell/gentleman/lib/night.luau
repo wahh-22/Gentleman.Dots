@@ -202,19 +202,24 @@ local function refreshAIQuota()
     omniwm.invokeFlexCommand("refresh-ai-quota")
 end
 
--- Shared Night City meter: blue tag, 4 cells and the integer value.
--- `hot` is nil (cyan), "warning" or "error". Used by the AI quota readout and
--- the CPU / memory stats widgets.
-function M.meter(tag: string, value: number, hot: string?)
-    local color = hot or "accent"
+-- Shared Night City meter: a lead (blue tag or icon), 4 cells and the value.
+-- `hot` is nil (base color), "warning" or "error". The value keeps a fixed
+-- width (reserve) so the bar does not shift when the numbers change.
+-- opts: color (cells when not hot, default cyan accent), suffix ("%"), icon
+-- (element shown instead of the tag).
+function M.meter(tag: string?, value: number, hot: string?, opts: { [string]: any }?)
+    local o = opts or {}
+    local color = hot or o.color or "accent"
+    local suffix = o.suffix or ""
     local filled = math.ceil(math.clamp(value, 0, 100) * 4 / 100)
     local cells = { gap = 1, align = "center" }
     for cell = 1, 4 do
         cells[#cells + 1] = ui.box{ w = 3, h = 8, fill = if cell <= filled then color else color .. "/0.25" }
     end
-    return ui.row{ gap = 3, align = "center",
-        M.text(tag, "tertiaryAccent", 9, "bold"),
-        ui.row(cells), M.text(tostring(math.round(value)), hot or "foreground", 11) }
+    local lead = o.icon or M.text(tag or "", "tertiaryAccent", 9, "bold")
+    return ui.row{ gap = 3, align = "center", lead, ui.row(cells),
+        ui.text{ text = tostring(math.round(value)) .. suffix, color = hot or "foreground", font = M.FONT,
+            size = 11, weight = "semibold", reserve = "100" .. suffix } }
 end
 
 -- Usage meters (CPU, memory): yellow from 70%, red from 90%.
