@@ -90,8 +90,10 @@ local pinning: { [string]: boolean } = {}
 -- while a pinned app is fullscreen and restores the pin when it leaves.
 local fullscreen: { [string]: boolean } = {}
 
-local function pin(bundleId: string)
-    local p = PINS[bundleId]
+-- Full Mac working area used by Option+Return on a pinned app.
+local FULL = { x = 2, y = 35, w = 1466, h = 920 }
+
+local function place(bundleId: string, p)
     if p == nil or pinning[bundleId] then
         return
     end
@@ -110,6 +112,10 @@ local function pin(bundleId: string)
             omniwm.log("pin failed:", bundleId, result.status, result.code, result.stderr, result.error)
         end
     end)
+end
+
+local function pin(bundleId: string)
+    place(bundleId, PINS[bundleId])
 end
 
 local function pinAll()
@@ -151,3 +157,21 @@ end, { filter = pinned })
 omniwm.on("monitor.added", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
 omniwm.on("monitor.removed", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
 omniwm.on("system.wake", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
+
+-- Option+Return: OmniWM's toggleFullscreen ignores floating windows, so pinned
+-- apps get their own fullscreen (pin paused) and return to their pin on the
+-- second press. Every other window keeps OmniWM's toggleFullscreen.
+omniwm.keymap.set("Option+Return", function(ctx)
+    local bundleId = ctx.bundleId
+    if bundleId ~= nil and PINS[bundleId] ~= nil then
+        if fullscreen[bundleId] then
+            fullscreen[bundleId] = false
+            pin(bundleId)
+        else
+            fullscreen[bundleId] = true
+            place(bundleId, FULL)
+        end
+    else
+        omniwm.dispatch(omniwm.cmd.toggleFullscreen())
+    end
+end)
