@@ -44,6 +44,13 @@ in
         copyOmniWMConfig "${./omniwm}" "$HOME/.config/omniwm"
       )
 
+      # Trackpad: OmniWM owns horizontal swipes (4 fingers switch workspaces,
+      # 3 fingers scroll Niri columns), so macOS full-screen/Space swipes are off.
+      for domain in com.apple.AppleMultitouchTrackpad com.apple.driver.AppleBluetoothMultitouch.trackpad; do
+        /usr/bin/defaults write "$domain" TrackpadThreeFingerHorizSwipeGesture -int 0
+        /usr/bin/defaults write "$domain" TrackpadFourFingerHorizSwipeGesture -int 0
+      done
+
       /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 163 "<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>110</integer><integer>45</integer><integer>786432</integer></array><key>type</key><string>standard</string></dict></dict>"
       /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
     fi

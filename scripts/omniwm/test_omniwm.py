@@ -378,6 +378,10 @@ exit 1''')
 
         run_config()
         self.assertEqual(self.log.read_text().splitlines(), [
+            "defaults write com.apple.AppleMultitouchTrackpad TrackpadThreeFingerHorizSwipeGesture -int 0",
+            "defaults write com.apple.AppleMultitouchTrackpad TrackpadFourFingerHorizSwipeGesture -int 0",
+            "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadThreeFingerHorizSwipeGesture -int 0",
+            "defaults write com.apple.driver.AppleBluetoothMultitouch.trackpad TrackpadFourFingerHorizSwipeGesture -int 0",
             f"defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 163 {hotkey}",
             "activateSettings -u",
         ])

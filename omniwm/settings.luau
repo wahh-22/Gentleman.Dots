@@ -211,10 +211,10 @@ local settings: OmniWMSettings = {
         windowMoveSensitivity = 2,
         windowResizeEnabled = false,
         windowResizeFingerCount = 3,
-        workspaceSwipeAxis = "vertical",
+        workspaceSwipeAxis = "horizontal",
         workspaceSwipeEdgeBehavior = "cycle",
-        workspaceSwipeEnabled = false,
-        workspaceSwipeFingerCount = 3,
+        workspaceSwipeEnabled = true,
+        workspaceSwipeFingerCount = 4,
         workspaceSwipeSensitivity = 1,
     },
     hiddenBar = {
