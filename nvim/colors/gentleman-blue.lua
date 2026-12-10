@@ -216,6 +216,13 @@ end
 groups.DiagnosticDeprecated = { fg = p.muted, strikethrough = true }
 groups.DiagnosticUnnecessary = { fg = p.muted }
 
+-- Spell checking: thin palette-colored undercurls instead of Neovim's default
+-- white underline; the text keeps its color.
+groups.SpellBad = { sp = p.red, undercurl = true }
+groups.SpellCap = { sp = p.yellow, undercurl = true }
+groups.SpellRare = { sp = p.violet, undercurl = true }
+groups.SpellLocal = { sp = p.cyan, undercurl = true }
+
 -- Transparent editor background so the terminal's own transparency/blur shows
 -- through (Ghostty, Kitty, Gentle Shell Desktop). Floating windows keep their
 -- surface so popups stay readable. Set vim.g.gentleman_blue_transparent = false
