@@ -215,8 +215,13 @@ local function quotaWindow(remaining: number, tag: string)
         ui.row(cells), M.text(tostring(remaining), hot or "foreground", 11) }
 end
 
+-- Thin dim-blue vertical rule between providers.
+local function providerDivider()
+    return ui.box{ w = 1, h = 14, fill = "tertiaryAccent/0.45" }
+end
+
 function M.ai(ctx)
-    local row = { gap = 8, align = "center" }
+    local row = { gap = 12, align = "center" }
     local vars = ctx.data.vars or {}
     for _, provider in AI_PROVIDERS do
         local group = { gap = 6, align = "center" }
@@ -228,6 +233,9 @@ function M.ai(ctx)
         end
         if #group > 0 then
             table.insert(group, 1, providerIcon(provider.id, 16))
+            if #row > 0 then
+                row[#row + 1] = providerDivider()
+            end
             row[#row + 1] = ui.row(group)
         end
     end
