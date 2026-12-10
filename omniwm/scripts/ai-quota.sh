@@ -23,11 +23,12 @@ wait
 for provider in "${PROVIDERS[@]}"; do
   snapshot="$CACHE_DIR/ai_quota_${provider}.json"
   [ -f "$snapshot" ] || continue
-  second=seven_day
-  [ "$provider" = opencode-go ] && second=monthly
-  if summary="$("$JQ_BIN" -r --arg provider "$provider" --arg second "$second" '
+  # Windows each provider reports: OpenCode Go has a weekly limit as well.
+  windows='["five_hour","seven_day"]'
+  [ "$provider" = opencode-go ] && windows='["five_hour","seven_day","monthly"]'
+  if summary="$("$JQ_BIN" -r --arg provider "$provider" --argjson windows "$windows" '
     def epoch: numbers | select(. >= 0 and . == floor);
-    (("five_hour", $second) as $window
+    ($windows[] as $window
      | .windows[$window] as $quota
      | $quota.used | numbers | select(. >= 0 and . <= 100) | floor
      | "\($provider) \($window) \(.) \(($quota.resets_at | epoch) // "-")"),

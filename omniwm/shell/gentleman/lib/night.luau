@@ -172,7 +172,7 @@ end
 local AI_PROVIDERS = {
     { id = "claude", label = "CLA", name = "Claude", windows = { "five_hour", "seven_day" } },
     { id = "openai", label = "GPT", name = "OpenAI Codex", windows = { "five_hour", "seven_day" } },
-    { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "monthly" } },
+    { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "seven_day", "monthly" } },
 }
 
 local AI_WINDOW_LABELS = { five_hour = "5h", seven_day = "Week", monthly = "Month" }
