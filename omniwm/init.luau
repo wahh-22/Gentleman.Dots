@@ -75,3 +75,60 @@ omniwm.timer({ everySeconds = 300 }, pollAIQuota)
 omniwm.command("refresh-ai-quota", function()
     refreshAIQuota(true)
 end, { fromWidgets = true })
+
+-- Pin Discord (left) and WhatsApp (right) on the Mac screen. Both float (see
+-- settings.luau appRules) at their ~800pt minimum width, overlapping in the
+-- middle like yabai did. OmniWM cannot lock a floating window, so they are
+-- snapped back whenever they move or resize, when they open, when monitors
+-- change and after wake.
+local PINS = {
+    ["com.hnc.Discord"] = { x = 2, y = 35, w = 800, h = 920 },
+    ["net.whatsapp.WhatsApp"] = { x = 668, y = 35, w = 800, h = 920 },
+}
+local pinning: { [string]: boolean } = {}
+
+local function pin(bundleId: string)
+    local p = PINS[bundleId]
+    if p == nil or pinning[bundleId] then
+        return
+    end
+    pinning[bundleId] = true
+    omniwm.launch({
+        "/usr/bin/osascript", "-e",
+        string.format('tell application "System Events" to tell (first process whose bundle identifier is "%s") '
+            .. 'to tell window 1 to set {position, size} to {{%d, %d}, {%d, %d}}', bundleId, p.x, p.y, p.w, p.h),
+    }, function(result)
+        pinning[bundleId] = false
+        if result.status ~= "exited" or result.code ~= 0 then
+            omniwm.log("pin failed:", bundleId, result.status, result.code, result.stderr, result.error)
+        end
+    end)
+end
+
+local function pinAll()
+    for bundleId in PINS do
+        pin(bundleId)
+    end
+end
+
+local pinned = { bundleId = { "com.hnc.Discord", "net.whatsapp.WhatsApp" } }
+
+local function offPin(event)
+    local p = event.bundleId and PINS[event.bundleId]
+    if p == nil then
+        return
+    end
+    local f = event.frame
+    if math.abs(f.x - p.x) > 2 or math.abs(f.y - p.y) > 2 or math.abs(f.width - p.w) > 2 or math.abs(f.height - p.h) > 2 then
+        pin(event.bundleId)
+    end
+end
+
+omniwm.on("window.moved", offPin, { filter = pinned })
+omniwm.on("window.resized", offPin, { filter = pinned })
+omniwm.on("window.open", function(event)
+    omniwm.timer({ afterSeconds = 2 }, function() pin(event.bundleId) end)
+end, { filter = pinned })
+omniwm.on("monitor.added", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
+omniwm.on("monitor.removed", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
+omniwm.on("system.wake", function() omniwm.timer({ afterSeconds = 3 }, pinAll) end)
