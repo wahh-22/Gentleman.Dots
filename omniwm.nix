@@ -13,10 +13,37 @@ in
   home.activation.checkOmniWM = lib.hm.dag.entryBefore [ "writeBoundary" ]
     (runScript "--check-platform");
 
-  # Do not manage the GUI-owned settings or register an extra launch agent.
+  # Install OmniWM and retire legacy services without adding a launch agent.
   home.activation.setupOmniWM = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     if [ -z "''${DRY_RUN_CMD:-}" ]; then
       ${runScript ""}
+    fi
+  '';
+
+  home.activation.installOmniWMConfig = lib.hm.dag.entryAfter [ "setupOmniWM" ] ''
+    if [ -z "''${DRY_RUN_CMD:-}" ]; then
+      (
+        shopt -s dotglob nullglob
+        copyOmniWMConfig() {
+          local source="$1" destination="$2" item target
+          if [ ! -d "$destination" ]; then
+            ${pkgs.coreutils}/bin/install -d -m 0755 -- "$destination"
+          fi
+          for item in "$source"/*; do
+            target="$destination/''${item##*/}"
+            if [ -d "$item" ]; then
+              copyOmniWMConfig "$item" "$target"
+            else
+              # Copy store files as writable files without touching unmanaged siblings.
+              ${pkgs.coreutils}/bin/install -m 0644 -- "$item" "$target"
+            fi
+          done
+        }
+        copyOmniWMConfig "${./omniwm}" "$HOME/.config/omniwm"
+      )
+
+      /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 163 "<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>110</integer><integer>45</integer><integer>786432</integer></array><key>type</key><string>standard</string></dict></dict>"
+      /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
     fi
   '';
 }

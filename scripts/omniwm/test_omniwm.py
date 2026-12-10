@@ -3,7 +3,9 @@
 
 import json
 import re
+import shlex
 import shutil
+import stat
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVATION = ROOT / "scripts/omniwm/activate.sh"
+CONFIG = ROOT / "omniwm"
 LABELS = (
     "com.asmvik.yabai",
     "com.koekeishiya.yabai",
@@ -145,7 +148,8 @@ esac''')
         expression = (
             'let dag = { entryBefore = before: data: { inherit before data; }; '
             'entryAfter = after: data: { inherit after data; }; }; '
-            'in (import ./omniwm.nix { lib.hm.dag = dag; pkgs.bash = ""; }).home.activation'
+            'in (import ./omniwm.nix { lib.hm.dag = dag; '
+            'pkgs = { bash = ""; coreutils = "/usr"; }; }).home.activation'
         )
         result = subprocess.run([nix, "--eval", "--strict", "--json", "-E", expression],
                                 cwd=ROOT, env=self.env, text=True, capture_output=True, check=False)
@@ -262,6 +266,69 @@ esac''')
         self.assert_result(actual, 0,
                            "OmniWM: existing app preserved.\nOmniWM: legacy startup disabled.\n",
                            "", self.platform_commands() + self.service_commands())
+
+    def test_home_manager_copies_writable_config_and_binds_notification_center(self):
+        activation = self.evaluated_activation()["installOmniWMConfig"]
+        self.assertEqual(activation["after"], ["setupOmniWM"])
+        script = activation["data"]
+        hotkey = ('<dict><key>enabled</key><true/><key>value</key><dict>'
+                  '<key>parameters</key><array><integer>110</integer><integer>45</integer>'
+                  '<integer>786432</integer></array><key>type</key><string>standard</string>'
+                  '</dict></dict>')
+        defaults = "/usr/bin/defaults"
+        activate_settings = ("/System/Library/PrivateFrameworks/SystemAdministration.framework"
+                             "/Resources/activateSettings")
+        self.assertIn(f'{defaults} write com.apple.symbolichotkeys AppleSymbolicHotKeys '
+                      f'-dict-add 163 "{hotkey}"', script)
+        self.assertIn(f"{activate_settings} -u 2>/dev/null || true", script)
+        self.mock("defaults", '''printf 'defaults %s\\n' "$*" >> "$MOCK_LOG"''')
+        self.mock("activateSettings", '''printf 'activateSettings %s\\n' "$*" >> "$MOCK_LOG"
+exit 1''')
+        script = script.replace(defaults, "defaults").replace(activate_settings, "activateSettings")
+        # Read-only evaluation computes the store path without importing the tree.
+        script, sources = re.subn(r'(copyOmniWMConfig )"/nix/store/[^"]+-omniwm"',
+                                  lambda match: match[1] + shlex.quote(str(CONFIG)), script)
+        self.assertEqual(sources, 1)
+
+        target = self.settings.parent
+        sentinel = target / "shell/default/sentinel"
+        sentinel.parent.mkdir(parents=True)
+        sentinel.write_bytes(b"app-owned file\n")
+        settings = target / "settings.luau"
+        settings.write_bytes(b"app changes\n")
+        settings.chmod(0o444)
+
+        def run_config(**overrides):
+            result = subprocess.run(["/bin/bash", "-e", "-c", script],
+                                    env=dict(self.env, **overrides), text=True,
+                                    capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+        run_config(DRY_RUN_CMD="echo")
+        self.assertEqual(settings.read_bytes(), b"app changes\n")
+        self.assertFalse((target / "shell/shell.luau").exists())
+        self.assertEqual(self.log.read_text(), "")
+
+        run_config()
+        self.assertEqual(self.log.read_text().splitlines(), [
+            f"defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 163 {hotkey}",
+            "activateSettings -u",
+        ])
+        self.assertEqual(sentinel.read_bytes(), b"app-owned file\n")
+        self.assertEqual(self.settings.read_text(), "# GUI-owned sentinel\n")
+        files = {path.relative_to(CONFIG) for path in CONFIG.rglob("*") if path.is_file()}
+        self.assertLessEqual({Path(p) for p in (
+            "init.luau", "settings.luau", "shell/shell.luau", "shell/gentleman/lib/night.luau",
+            "shell/gentleman/lib/look.luau", "shell/gentleman/themes/gentleman-blue.luau",
+            "shell/gentleman/widgets/clock/init.luau",
+            "shell/gentleman/widgets/clock-center/init.luau",
+        )}, files)
+        for path in sorted(files):
+            with self.subTest(path=path):
+                installed = target / path
+                self.assertFalse(installed.is_symlink())
+                self.assertEqual(installed.read_bytes(), (CONFIG / path).read_bytes())
+                self.assertTrue(installed.stat().st_mode & stat.S_IWUSR)
 
     def test_preflight_rejects_unsupported_platform_before_any_changes(self):
         self.assert_result(self.preflight(), 0, "", "", self.platform_commands())

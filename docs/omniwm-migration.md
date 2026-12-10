@@ -12,12 +12,16 @@ The macOS flake now uses OmniWM instead of the imported yabai, skhd, and Sketchy
 
 - Requires Apple Silicon and macOS 26 or later. The platform check runs before Home Manager's write boundary. The existing Intel flake target cannot activate this module unchanged.
 - Preserves an existing `~/Applications/OmniWM.app` or `/Applications/OmniWM.app`. If neither exists, it uses `brew install --cask omniwm`; a missing Homebrew, failed install, or missing app afterward stops before changing legacy launchd services.
-- Leaves `~/.config/omniwm/settings.toml` GUI-managed and writable. No settings, nativeSpaces, backups, or host-specific window and display IDs are imported, copied, or replaced. When no settings exist, OmniWM may create its own on first launch.
+- Leaves unmanaged files such as `~/.config/omniwm/settings.toml`, `nativeSpaces`, backups, and `shell/default/` untouched.
 - Once an app is present, disables these current-user launchd labels and unloads them if running: `com.asmvik.yabai`, `com.koekeishiya.yabai`, `com.koekeishiya.skhd`, `homebrew.mxcl.sketchybar`, and `com.felixkratz.sketchybar`. Missing services are tolerated; other labels are not targeted. If a disable, inspection, or unload fails, activation reports the label and stops; earlier labels may already have changed.
 - Does not uninstall the old packages, erase their configs, or start the legacy services. Old modules and Raycast scripts remain as inactive recovery material; invoking a legacy restart script or re-importing a legacy module can start a service again. Home Manager may unlink files that those old modules previously managed, such as their installer helpers.
 
 The application check and migration run after Home Manager's link step. A brew failure leaves OmniWM settings and legacy service state unchanged, but is not a rollback of unrelated Home Manager work already performed. A missing GUI launchd domain is reported rather than silently claiming the migration succeeded.
 
+## Gentleman OmniWM profile
+
+This fork ships its OmniWM settings and shell profile. After app setup, Home Manager copies the managed files into `~/.config/omniwm/` as writable files and binds **Ctrl+Option+N** to macOS **Show Notification Center**. The bar clock uses that shortcut on left click and opens OmniWM's calendar on right click. See [the profile README](../omniwm/README.md) for how to save app changes back to the repository before the next switch.
+
 ## Test without touching services
 
-Run `python3 scripts/omniwm/test_omniwm.py` from the repository root. The tests use a temporary HOME, fake app paths, and mock `brew`, `launchctl`, and platform commands. One wiring test additionally uses `nix-instantiate` when available; no real install or service operation is performed.
+Run `python3 -B scripts/omniwm/test_omniwm.py` from the repository root. The tests use a temporary HOME, fake app paths, and mock macOS commands. The Home Manager activation tests also use `nix-instantiate` when available; no real install or service operation is performed.
