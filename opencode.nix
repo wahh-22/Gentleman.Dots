@@ -22,6 +22,11 @@
     "$HOME/.opencode/bin"
   ];
 
+  home.activation.installOpenCodeLogo = lib.hm.dag.entryAfter ["linkGeneration"] ''
+    export PATH="${pkgs.jq}/bin:${pkgs.coreutils}/bin:$PATH"
+    ${pkgs.bash}/bin/bash ${./opencode/install-logo.sh} ${./opencode/tui-plugins/gentle-logo/tui.tsx}
+  '';
+
   # Install OpenCode binary and GitHub Copilot extension on activation
   home.activation.installOpenCode = lib.hm.dag.entryAfter ["linkGeneration"] ''
     export PATH="${pkgs.unzip}/bin:${pkgs.curl}/bin:${pkgs.gawk}/bin:${pkgs.gnutar}/bin:${pkgs.gzip}/bin:${pkgs.coreutils}/bin:${pkgs.gh}/bin:$PATH"
