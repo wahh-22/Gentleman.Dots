@@ -126,14 +126,15 @@ function M.workspaces(ctx)
         chip.hover = "accent/0.10"
         chip.radius = 2
         if index > 1 then
-            row[#row + 1] = M.sep()
+            -- Thin dim-cyan rule between workspaces (// separates sections).
+            row[#row + 1] = ui.box{ w = 1, h = 14, fill = "accent/0.35" }
         end
         row[#row + 1] = chip
     end
     return ui.row(row)
 end
 
--- Blue // separator, used between workspaces and between bar groups.
+-- Blue // separator between bar sections (workspaces, AI, stats, system, clock).
 function M.sep()
     return M.text("//", "tertiaryAccent", 13, "bold")
 end

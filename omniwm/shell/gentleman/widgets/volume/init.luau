@@ -41,6 +41,7 @@ do
         if not night.isMainBar(ctx) then
             return ui.box{ w = 0, h = 0 }
         end
-        return inner(ctx)
+        -- Section separator: // before this widget.
+        return ui.row{ gap = 10, align = "center", night.sep(), inner(ctx) }
     end
 end
