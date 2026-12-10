@@ -25,5 +25,6 @@ Reference implementation: branch `wahh-omniwm`, checkout `/tmp/gdots-wahh-omniwm
 ## Log
 
 - L1: "ahora vamos a ver si es posible poner los limites de uso de los proveedores de ia que teniamos en sketchybar"
+- L4: T3 switch evidence: switch rc=0; ai-quota.sh prints reset epochs and fetched_at for claude/openai/opencode-go; night-ai and night-ai-center reloaded without errors. Popout visual check pending from the user.
 - L3: "y puedes crear como un widget para ver todos los detalles completos, pero como asi: [battery popout] y colocalo que salga lo restante, no lo usado"
 - L2: Format answer: "Con mini barras de carga". Providers answer: Claude, OpenAI / Codex, OpenCode Go.
