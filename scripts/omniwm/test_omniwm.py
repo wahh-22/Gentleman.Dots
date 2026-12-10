@@ -27,9 +27,10 @@ class ImportsTest(unittest.TestCase):
         self.assertEqual(imports, [
             "./nushell.nix", "./ghostty.nix", "./alacritty.nix", "./zed.nix",
             "./television.nix", "./wezterm.nix", "./kitty.nix", "./zellij.nix",
-            "./tmux.nix", "./tmux-agents.nix", "./fish.nix", "./starship.nix",
-            "./nvim.nix", "./zsh.nix", "./oil-scripts.nix", "./opencode.nix",
-            "./claude.nix", "./engram.nix", "./herdr.nix", "./omniwm.nix",
+            "./tmux.nix", "./tmux-agents.nix", "./pi-kali.nix", "./fish.nix",
+            "./starship.nix", "./nvim.nix", "./zsh.nix", "./oil-scripts.nix",
+            "./opencode.nix", "./claude.nix", "./engram.nix", "./herdr.nix",
+            "./omniwm.nix",
             "./raycast.nix",
         ])
         self.assertTrue((ROOT / "omniwm.nix").is_file())
