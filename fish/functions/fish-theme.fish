@@ -1,15 +1,15 @@
 function fish-theme --description "Select the Gentleman Fish, Starship, and Atuin theme"
     if test (count $argv) -ne 1
-        echo "Usage: fish-theme <gentleman|gentleman-cute>" >&2
+        echo "Usage: fish-theme <gentleman|gentleman-cute|gentleman-blue>" >&2
         return 2
     end
 
     set -l theme "$argv[1]"
     switch $theme
-        case gentleman gentleman-cute
+        case gentleman gentleman-cute gentleman-blue
         case '*'
             echo "Unknown theme: $theme" >&2
-            echo "Usage: fish-theme <gentleman|gentleman-cute>" >&2
+            echo "Usage: fish-theme <gentleman|gentleman-cute|gentleman-blue>" >&2
             return 2
     end
 

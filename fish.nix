@@ -3,9 +3,12 @@
   home.file = {
     ".config/fish/themes/gentleman.fish".source = ./fish/themes/gentleman.fish;
     ".config/fish/themes/gentleman-cute.fish".source = ./fish/themes/gentleman-cute.fish;
+    ".config/fish/themes/gentleman-blue.fish".source = ./fish/themes/gentleman-blue.fish;
     ".config/fish/functions/fish-theme.fish".source = ./fish/functions/fish-theme.fish;
+    ".config/fish/functions/gentleman-theme-init.fish".source = ./fish/functions/gentleman-theme-init.fish;
     ".config/atuin/themes/gentleman.toml".source = ./atuin/themes/gentleman.toml;
     ".config/atuin/themes/gentleman-cute.toml".source = ./atuin/themes/gentleman-cute.toml;
+    ".config/atuin/themes/gentleman-blue.toml".source = ./atuin/themes/gentleman-blue.toml;
   };
 
   programs.fish = {
@@ -55,31 +58,14 @@
 
       set -gx GPG_TTY (tty)
 
-          # Apply the persisted Fish profile before Starship creates its prompt.
-          set -l gentleman_config_home "$HOME/.config"
-          set -l gentleman_active_theme gentleman-cute
-          set -l gentleman_theme_marker "$gentleman_config_home/fish/gentleman-theme"
-
-          if test -r "$gentleman_theme_marker"
-              set -l gentleman_marker_theme (string trim -- (cat "$gentleman_theme_marker"))
-              if test -n "$gentleman_marker_theme"
-                  switch $gentleman_marker_theme
-                      case gentleman gentleman-cute
-                          set gentleman_active_theme $gentleman_marker_theme
-                  end
-              end
-          end
-
-          set -l gentleman_fish_profile "$gentleman_config_home/fish/themes/$gentleman_active_theme.fish"
-          if test -r "$gentleman_fish_profile"
-              source "$gentleman_fish_profile"
-          else
-              echo "⚠️  Fish theme profile is unavailable: $gentleman_fish_profile"
-          end
-
-          set -gx STARSHIP_CONFIG "$gentleman_config_home/starship/$gentleman_active_theme.toml"
-          starship init fish | source
-          zoxide init fish | source
+      # Apply the persisted Fish profile before Starship creates its prompt.
+      gentleman-theme-init
+      starship init fish | source
+      zoxide init fish | source
+      # Keep Atuin aligned with the same persisted profile before initialization.
+      if command -q atuin
+          command atuin config set theme.name "$gentleman_active_theme" >/dev/null 2>&1
+      end
       atuin init fish | source
       fzf --fish | source
 

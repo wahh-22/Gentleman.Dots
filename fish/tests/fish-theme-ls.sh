@@ -20,16 +20,21 @@ assert_eq() {
 
 GENTLEMAN='di=38;2;122;168;159:ln=38;2;255;141;215:ex=38;2;183;204;133:pi=38;2;255;224;102:so=38;2;163;181;214:bd=38;2;222;186;135:cd=38;2;222;186;135:or=38;2;203;124;148:mi=38;2;203;124;148'
 CUTE='di=38;2;240;149;200:ln=38;2;169;199;238:ex=38;2;180;231;199:pi=38;2;224;194;122:so=38;2;201;106;162:bd=38;2;242;184;109:cd=38;2;242;184;109:or=38;2;255;113;143:mi=38;2;255;113;143'
+BLUE='di=38;2;52;122;255:ln=38;2;92;225;255:ex=38;2;77;255;136:pi=38;2;255;210;61:so=38;2;124;92;255:bd=38;2;255;159;28:cd=38;2;255;159;28:or=38;2;255;107;122:mi=38;2;255;107;122'
 
 # Child processes must receive the active palette, including after switching back.
 # shellcheck disable=SC2016
 actual=$("$FISH_BIN" --no-config -c '
-    for profile in gentleman gentleman-cute gentleman
+    for profile in gentleman gentleman-cute gentleman-blue gentleman
         source "$argv[1]/fish/themes/$profile.fish"; or exit
         command sh -c '\''printf "%s\n%s\n" "$LS_COLORS" "$LSCOLORS"'\''; or exit
     end
 ' "$REPO")
-expected=$(printf '%s\n' "$GENTLEMAN" 'gxfxexdxcxdxdxabagacgc' "$CUTE" 'FxExfxdxcxdxdxabagacfc' "$GENTLEMAN" 'gxfxexdxcxdxdxabagacgc')
+expected=$(printf '%s\n' \
+  "$GENTLEMAN" 'gxfxexdxcxdxdxabagacgc' \
+  "$CUTE" 'FxExfxdxcxdxdxabagacfc' \
+  "$BLUE" 'ExGxFxDxCxDxDxabagacec' \
+  "$GENTLEMAN" 'gxfxexdxcxdxdxabagacgc')
 assert_eq "$expected" "$actual" 'Both listing palettes are exported and replaced on every profile activation'
 
 # Existing syntax and fzf colors must not change when adding listing colors.
@@ -41,7 +46,10 @@ actual=$("$FISH_BIN" --no-config -c '
     source "$argv[1]/fish/themes/gentleman-cute.fish"
     string join "," -- $fish_color_command
     string match -q "*prompt:#F095C8,*" -- $FZF_DEFAULT_OPTS; or exit 1
+    source "$argv[1]/fish/themes/gentleman-blue.fish"
+    string join "," -- $fish_color_command
+    string match -q "*fg+:#DBE9FF,bg+:#1A2440,hl+:#347AFF,*prompt:#347AFF,*" -- $FZF_DEFAULT_OPTS; or exit 1
 ' "$REPO")
-assert_eq $'7AA89F,cyan\n--bold,#A9C7EE' "$actual" 'Syntax and fzf retain their previous theme colors'
+assert_eq $'7AA89F,cyan\n--bold,#A9C7EE\n--bold,#5CE1FF' "$actual" 'Existing syntax and fzf colors are retained and Blue applies its own'
 
 printf 'fish theme ls tests passed\n'

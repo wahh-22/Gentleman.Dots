@@ -59,6 +59,33 @@ let
     crust = "#06080f";
   };
 
+  gentlemanBluePalette = {
+    text = "#DBE9FF";
+    red = "#FF6B7A";
+    green = "#4DFF88";
+    yellow = "#FFD23D";
+    blue = "#347AFF";
+    mauve = "#7C5CFF";
+    pink = "#7C5CFF";
+    teal = "#5CE1FF";
+    peach = "#FF9F1C";
+    subtext0 = "#4A5578";
+    overlay0 = "#1C2C54";
+    rosewater = "#5CE1FF";
+    flamingo = "#7C5CFF";
+    maroon = "#FF6B7A";
+    lavender = "#7C5CFF";
+    subtext1 = "#7890BD";
+    overlay2 = "#4A5578";
+    overlay1 = "#1C2C54";
+    surface2 = "#1C2C54";
+    surface1 = "#070B1A";
+    surface0 = "#070B1A";
+    base = "none";
+    mantle = "#05070F";
+    crust = "#05070F";
+  };
+
   gentlemanCutePalette = {
     text = "#F6EFF3";
     red = "#FF718F";
@@ -226,14 +253,24 @@ let
     };
   };
 
+  gentlemanBlueConfig = commonConfig // {
+    palette = "gentleman-blue";
+    palettes = {
+      catppuccin_mocha = catppuccinMocha;
+      "gentleman-blue" = gentlemanBluePalette;
+    };
+  };
+
   gentlemanProfile = toml.generate "starship-gentleman.toml" gentlemanConfig;
   gentlemanCuteProfile = toml.generate "starship-gentleman-cute.toml" gentlemanCuteConfig;
+  gentlemanBlueProfile = toml.generate "starship-gentleman-blue.toml" gentlemanBlueConfig;
 in
 {
   home.file = {
-    # Keep the existing top-level config for non-Fish consumers.
-    ".config/starship.toml".source = gentlemanProfile;
+    # Keep the top-level config aligned with the default profile for non-Fish consumers.
+    ".config/starship.toml".source = gentlemanBlueProfile;
     ".config/starship/gentleman.toml".source = gentlemanProfile;
     ".config/starship/gentleman-cute.toml".source = gentlemanCuteProfile;
+    ".config/starship/gentleman-blue.toml".source = gentlemanBlueProfile;
   };
 }
