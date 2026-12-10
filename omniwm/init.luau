@@ -86,6 +86,9 @@ local PINS = {
     ["net.whatsapp.WhatsApp"] = { x = 668, y = 35, w = 800, h = 920 },
 }
 local pinning: { [string]: boolean } = {}
+-- Option+Return (OmniWM fullscreen) is the only allowed change: pinning pauses
+-- while a pinned app is fullscreen and restores the pin when it leaves.
+local fullscreen: { [string]: boolean } = {}
 
 local function pin(bundleId: string)
     local p = PINS[bundleId]
@@ -95,8 +98,12 @@ local function pin(bundleId: string)
     pinning[bundleId] = true
     omniwm.launch({
         "/usr/bin/osascript", "-e",
-        string.format('tell application "System Events" to tell (first process whose bundle identifier is "%s") '
-            .. 'to tell window 1 to set {position, size} to {{%d, %d}, {%d, %d}}', bundleId, p.x, p.y, p.w, p.h),
+        -- Only the main window (>= 600pt wide); popups and call toasts are left alone.
+        string.format('tell application "System Events" to tell (first process whose bundle identifier is "%s")\n'
+            .. 'repeat with w in windows\n'
+            .. 'if item 1 of (get size of w) >= 600 then\n'
+            .. 'set position of w to {%d, %d}\nset size of w to {%d, %d}\nexit repeat\n'
+            .. 'end if\nend repeat\nend tell', bundleId, p.x, p.y, p.w, p.h),
     }, function(result)
         pinning[bundleId] = false
         if result.status ~= "exited" or result.code ~= 0 then
@@ -115,10 +122,13 @@ local pinned = { bundleId = { "com.hnc.Discord", "net.whatsapp.WhatsApp" } }
 
 local function offPin(event)
     local p = event.bundleId and PINS[event.bundleId]
-    if p == nil then
+    if p == nil or fullscreen[event.bundleId] then
         return
     end
     local f = event.frame
+    if f.width < 600 and f.height < 400 then
+        return -- popup / toast, not the main window
+    end
     if math.abs(f.x - p.x) > 2 or math.abs(f.y - p.y) > 2 or math.abs(f.width - p.w) > 2 or math.abs(f.height - p.h) > 2 then
         pin(event.bundleId)
     end
@@ -126,6 +136,15 @@ end
 
 omniwm.on("window.moved", offPin, { filter = pinned })
 omniwm.on("window.resized", offPin, { filter = pinned })
+omniwm.on("window.fullscreen", function(event)
+    if event.bundleId == nil or PINS[event.bundleId] == nil then
+        return
+    end
+    fullscreen[event.bundleId] = event.fullscreen
+    if not event.fullscreen then
+        omniwm.timer({ afterSeconds = 0.5 }, function() pin(event.bundleId) end)
+    end
+end, { filter = pinned })
 omniwm.on("window.open", function(event)
     omniwm.timer({ afterSeconds = 2 }, function() pin(event.bundleId) end)
 end, { filter = pinned })
