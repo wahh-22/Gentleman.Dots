@@ -216,6 +216,18 @@ end
 groups.DiagnosticDeprecated = { fg = p.muted, strikethrough = true }
 groups.DiagnosticUnnecessary = { fg = p.muted }
 
+-- Transparent editor background so the terminal's own transparency/blur shows
+-- through (Ghostty, Kitty, Gentle Shell Desktop). Floating windows keep their
+-- surface so popups stay readable. Set vim.g.gentleman_blue_transparent = false
+-- before loading the colorscheme for a solid background.
+if vim.g.gentleman_blue_transparent ~= false then
+  for _, name in ipairs({ "Normal", "NormalNC", "SignColumn", "LineNr", "EndOfBuffer", "FoldColumn", "WinSeparator" }) do
+    if groups[name] then
+      groups[name].bg = "NONE"
+    end
+  end
+end
+
 for name, attributes in pairs(groups) do
   vim.api.nvim_set_hl(0, name, attributes)
 end
