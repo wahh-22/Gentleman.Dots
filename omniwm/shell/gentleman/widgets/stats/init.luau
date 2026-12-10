@@ -33,7 +33,11 @@ function render(ctx)
     local button = look.statsBar and look.statsBar(ctx, state)
     if not button then
         local props = { gap = (if ctx.data.bar.style.vertical then 6 else 12) * look.scale(ctx) }
-        for _, entry in state.meters do
+        for index, entry in state.meters do
+            -- gentleman profile: thin dim-violet rule between the meters.
+            if index > 1 and not ctx.data.bar.style.vertical then
+                props[#props + 1] = ui.box{ w = 1, h = 14, fill = "secondaryAccent/0.45" }
+            end
             props[#props + 1] = meter(ctx, entry, state.variant)
         end
         props.onClick = ui.popout
