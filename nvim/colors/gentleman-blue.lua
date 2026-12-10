@@ -221,7 +221,8 @@ groups.DiagnosticUnnecessary = { fg = p.muted }
 -- surface so popups stay readable. Set vim.g.gentleman_blue_transparent = false
 -- before loading the colorscheme for a solid background.
 if vim.g.gentleman_blue_transparent ~= false then
-  for _, name in ipairs({ "Normal", "NormalNC", "SignColumn", "LineNr", "EndOfBuffer", "FoldColumn", "WinSeparator" }) do
+  for _, name in ipairs({ "Normal", "NormalNC", "SignColumn", "LineNr", "EndOfBuffer", "FoldColumn", "WinSeparator",
+    "StatusLine", "StatusLineNC" }) do
     if groups[name] then
       groups[name].bg = "NONE"
     end
