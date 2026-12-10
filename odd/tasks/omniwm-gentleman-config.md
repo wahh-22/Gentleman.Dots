@@ -14,11 +14,12 @@ Source of truth today: `~/.config/omniwm/` on this Mac (built interactively, not
 ## Tasks
 
 - T1 (S1) Live revert: clock left click opens OmniWM's calendar; remove the failing `open-notification-center` init.luau command; bind ctrl+option+N (symbolic hotkey 163). Route: inline. Commit: n/a (live config). Evidence: clock widgets have no invokeFlexCommand; `~/.config/omniwm/init.luau` moved to /tmp backup; hotkey 163 = (110, 45, 786432) enabled.
-- T2 (S1-S5) Import `~/.config/omniwm` into `omniwm/` in the repo and install it from `omniwm.nix` (copy on activation) together with the hotkey 163 defaults; update docs and tests. Route: worker. Commit: pending.
+- T2 (S1-S5) Import `~/.config/omniwm` into `omniwm/` in the repo and install it from `omniwm.nix` (copy on activation) together with the hotkey 163 defaults; update docs and tests. Route: worker. Commit: cfc54a1. Evidence: 32 files byte-identical to ~/.config/omniwm (font copied by parent); test_omniwm.py 15 OK (RED: installOmniWMConfig absent, then init.luau absent), verifier regressions 2 OK; nix build activationPackage rc=0.
 - T3 (S2-S4) Home Manager switch and verify the installed files match the repo and OmniWM loads them without errors. Route: inline. Commit: n/a.
 
 ## Log
 
 - L1: "bueno, realiza eso. pero que quede desde los dots"
 - L2: Scope answer: "Todo, incluido settings.luau".
+- L4: User correction: "ok, pero que al dar click en el reloj abra el centro de notificacion, como dijiste que lo haria". Clock left click now presses ctrl+option+N via init.luau `open-notification-center` (osascript key code 45); right click keeps OmniWM's calendar.
 - L3: Opening Notification Center from the clock was dropped: AppleScript via System Events fails with "Can't get menu bar 1 of process ControlCenter" even with osascript in Accessibility, and `open -b com.apple.notificationcenterui` shows nothing.
