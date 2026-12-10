@@ -74,6 +74,8 @@ printf '%s\n' "$MOCK_VERSION"''')
 printf '501\n' ''')
         self.mock("brew", r'''printf 'brew %s\n' "$*" >> "$MOCK_LOG"
 [ "$*" = 'install --cask omniwm' ] || exit 90
+# Real brew may read stdin; under `bash -s` that would eat the rest of the script.
+[ "${MOCK_BREW_READS_STDIN:-0}" != 1 ] || cat >/dev/null
 if [ "$MOCK_BREW" = fail ]; then
   printf 'mock download failed\n' >&2
   exit 42
@@ -220,6 +222,20 @@ esac''')
                            "", self.platform_commands() + ["brew install --cask omniwm"]
                            + self.service_commands())
         self.assertTrue(self.system_app.is_dir())
+
+    def test_home_manager_activation_survives_brew_reading_stdin(self):
+        script = self.evaluated_activation()["setupOmniWM"]["data"]
+        env = dict(self.env, MOCK_BREW_READS_STDIN="1")
+        env.pop("DRY_RUN_CMD", None)
+        # The activation snippet hardcodes /Applications; point it at the mock app.
+        script = script.replace('${1:-/Applications/OmniWM.app}', str(self.system_app))
+        result = subprocess.run(["/bin/bash", "-e", "-c", script], env=env,
+                                text=True, capture_output=True, check=False)
+        self.assert_result(result, 0,
+                           "OmniWM: installing Homebrew cask.\nOmniWM: legacy startup disabled.\n",
+                           "", self.platform_commands() + ["brew install --cask omniwm"]
+                           + self.service_commands())
+        self.assertEqual({p.name for p in (self.state / "disabled").iterdir()}, set(LABELS))
 
     def test_home_manager_activation_wiring_and_dry_run(self):
         activation = self.evaluated_activation()

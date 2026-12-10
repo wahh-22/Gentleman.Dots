@@ -42,7 +42,8 @@ else
     exit 1
   fi
   printf 'OmniWM: installing Homebrew cask.\n'
-  if ! "$brew_cmd" install --cask omniwm; then
+  # Home Manager feeds this script to `bash -s` on stdin; keep brew off it.
+  if ! "$brew_cmd" install --cask omniwm </dev/null; then
     printf 'OmniWM: Homebrew installation failed; legacy services unchanged.\n' >&2
     exit 1
   fi
