@@ -656,7 +656,8 @@ local settings: OmniWMSettings = {
             id = "moveWindowToMonitor.down",
         },
         {
-            binding = "Option+Return",
+            -- Option+Return is bound in init.luau (pinned apps + toggleFullscreen).
+            binding = "Unassigned",
             id = "toggleFullscreen",
         },
         {
