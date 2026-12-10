@@ -8,7 +8,7 @@ return {
 
             -- Mac: workspaces on the left and quota/system status on the right.
             -- Samsung: workspaces, quota and status in one centered group.
-            leading = { "night-workspaces" },
+            leading = { "night-workspaces", "night-ai" },
             center = {
                 -- Samsung: one centered group (each *-center widget is empty on the Mac).
                 "night-workspaces-center",
@@ -22,7 +22,6 @@ return {
             },
             trailing = {
                 -- Mac: quota and status widgets (empty on the Samsung).
-                "night-ai",
                 "stats",
                 "volume",
                 "wifi",

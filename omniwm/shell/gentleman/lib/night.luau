@@ -176,6 +176,8 @@ local AI_PROVIDERS = {
 }
 
 local AI_WINDOW_LABELS = { five_hour = "5h", seven_day = "Week", monthly = "Month" }
+-- Short window tags shown in the bar next to each percentage.
+local AI_BAR_LABELS = { five_hour = "5H", seven_day = "WK", monthly = "MO" }
 
 -- Provider logos (Simple Icons, CC0, 24x24 viewBox), drawn in Night City blue.
 local AI_ICONS = {
@@ -200,7 +202,7 @@ local function refreshAIQuota()
     omniwm.invokeFlexCommand("refresh-ai-quota")
 end
 
-local function quotaWindow(remaining: number)
+local function quotaWindow(remaining: number, tag: string)
     local hot = quotaTint(remaining)
     local color = hot or "accent"
     local filled = math.ceil(remaining * 4 / 100)
@@ -209,6 +211,7 @@ local function quotaWindow(remaining: number)
         cells[#cells + 1] = ui.box{ w = 3, h = 8, fill = if cell <= filled then color else color .. "/0.25" }
     end
     return ui.row{ gap = 3, align = "center",
+        M.text(tag, "tertiaryAccent", 9, "bold"),
         ui.row(cells), M.text(tostring(remaining), hot or "foreground", 11) }
 end
 
@@ -216,15 +219,15 @@ function M.ai(ctx)
     local row = { gap = 8, align = "center" }
     local vars = ctx.data.vars or {}
     for _, provider in AI_PROVIDERS do
-        local group = { gap = 4, align = "center" }
+        local group = { gap = 6, align = "center" }
         for _, window in provider.windows do
             local used = tonumber(vars["ai." .. provider.id .. "." .. window])
             if used ~= nil then
-                group[#group + 1] = quotaWindow(quotaRemaining(used))
+                group[#group + 1] = quotaWindow(quotaRemaining(used), AI_BAR_LABELS[window])
             end
         end
         if #group > 0 then
-            table.insert(group, 1, providerIcon(provider.id, 12))
+            table.insert(group, 1, providerIcon(provider.id, 16))
             row[#row + 1] = ui.row(group)
         end
     end
