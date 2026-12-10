@@ -119,6 +119,12 @@
 
                 # ─── Nerd Fonts ───
                 nerd-fonts.iosevka-term
+                # Kode Mono patched with Nerd Font glyphs ("KodeMono Nerd Font Mono").
+                (import ./fonts/kode-mono-nerd-font.nix {
+                  inherit pkgs;
+                  # Store paths cannot contain "[", so the file is imported under another name.
+                  src = builtins.path { path = ./omniwm/shell/gentleman/fonts + "/KodeMono[wght].ttf"; name = "KodeMono-VF.ttf"; };
+                })
               ];
 
               # Lazygit Gentleman Blue theme. Without XDG_CONFIG_HOME, Lazygit on
