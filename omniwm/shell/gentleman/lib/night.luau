@@ -195,8 +195,9 @@ local function quotaRemaining(used: number): number
     return math.clamp(100 - used, 0, 100)
 end
 
-local function quotaTint(remaining: number): string?
-    return if remaining <= 10 then "error" elseif remaining <= 30 then "warning" else nil
+-- Quota shows usage: yellow from 70% used, red from 90% (same as CPU/memory).
+local function quotaTint(used: number): string?
+    return M.usageTint(used)
 end
 
 local function refreshAIQuota()
@@ -228,8 +229,8 @@ function M.usageTint(used: number): string?
     return if used >= 90 then "error" elseif used >= 70 then "warning" else nil
 end
 
-local function quotaWindow(remaining: number, tag: string)
-    return M.meter(tag, remaining, quotaTint(remaining))
+local function quotaWindow(used: number, tag: string)
+    return M.meter(tag, used, quotaTint(used))
 end
 
 -- Thin dim-blue vertical rule between providers.
@@ -246,7 +247,7 @@ function M.ai(ctx)
             -- The monthly window is only shown in the detail popout.
             local used = if window == "monthly" then nil else tonumber(vars["ai." .. provider.id .. "." .. window])
             if used ~= nil then
-                group[#group + 1] = quotaWindow(quotaRemaining(used), AI_BAR_LABELS[window])
+                group[#group + 1] = quotaWindow(math.clamp(used, 0, 100), AI_BAR_LABELS[window])
             end
         end
         if #group > 0 then
@@ -261,7 +262,7 @@ function M.ai(ctx)
         return ui.box{ w = 0, h = 0 }
     end
     row.hover = "accent/0.12"
-    row.help = "AI quota remaining — click for details, right-click to refresh"
+    row.help = "AI quota used — click for details, right-click to refresh"
     row.onClick = ui.popout
     row.onRightClick = refreshAIQuota
     return ui.row(row)
@@ -296,17 +297,18 @@ function M.aiPopout(ctx)
             local used = tonumber(vars[key])
             if used ~= nil then
                 local remaining = quotaRemaining(used)
+                local usedPct = 100 - remaining
                 local label = AI_WINDOW_LABELS[window]
-                if tightest == nil or remaining < tightest then
-                    tightest = remaining
+                if tightest == nil or usedPct > tightest then
+                    tightest = usedPct
                     tightestLabel = label
                 end
                 details[#details + 1] = ui.row{ w = width - 24, gap = 8,
                     look.text{ text = label, size = 13, color = "tertiaryAccent", grow = 1 },
                     ui.column{ gap = 2, center = false,
                         ui.row{ gap = 8,
-                            M.text(string.format("%d%% remaining", remaining), quotaTint(remaining) or "foreground", 13),
-                            look.text{ text = string.format("%d%% used", 100 - remaining), size = 11, color = "mutedForeground" } },
+                            M.text(string.format("%d%% used", usedPct), quotaTint(usedPct) or "foreground", 13),
+                            look.text{ text = string.format("%d%% remaining", remaining), size = 11, color = "mutedForeground" } },
                         look.text{ text = quotaReset(now, tonumber(vars[key .. ".resets"])), size = 11, color = "mutedForeground" } } }
             end
         end
@@ -321,7 +323,7 @@ function M.aiPopout(ctx)
                         ui.column{ gap = 2, center = false,
                             ui.row{ gap = 6, align = "center", providerIcon(provider.id, 16),
                                 look.text{ text = provider.name, size = 14, weight = "semibold" } },
-                            look.text{ text = tightestLabel .. " remaining", size = 12, color = "tertiaryAccent" },
+                            look.text{ text = tightestLabel .. " used", size = 12, color = "tertiaryAccent" },
                             look.text{ text = updated, size = 11, color = "mutedForeground" } } } },
                 look.group(details) }
         end

@@ -6,9 +6,9 @@
 
 ## AI quota readout
 
-The Mac bar shows quotas next to the workspaces on the left; the Samsung bar shows them next to the centered workspaces. Each provider shows its logo (16pt, blue) and a tag per window (`5H`, `WK`; the monthly window appears only in the detail popout). Claude and OpenAI/Codex show the 5-hour and 7-day windows; `OC` (OpenCode Go) shows the 5-hour, 7-day and monthly windows. The four cells and the integer next to them show the percentage **remaining** (`100 − used`). Bars are cyan by default; both the bar and number turn yellow at 30% remaining or less and red at 10% or less.
+The Mac bar shows quotas next to the workspaces on the left; the Samsung bar shows them next to the centered workspaces. Each provider shows its logo (16pt, blue) and a tag per window (`5H`, `WK`; the monthly window appears only in the detail popout). Claude and OpenAI/Codex show the 5-hour and 7-day windows; `OC` (OpenCode Go) shows the 5-hour, 7-day and monthly windows. The four cells and the integer next to them show the percentage **used**. Bars are cyan by default; both the bar and number turn yellow from 70% used and red from 90% used.
 
-Left-click the readout to open **AI Quota**. Each provider highlights its lowest remaining percentage, with remaining and used percentages, time until reset (when known), and the age of the last snapshot. Right-click the bar or choose **Refresh** in the popout to request a refresh; provider fetch cooldowns still apply.
+Left-click the readout to open **AI Quota**. Each provider highlights its highest used percentage, with used and remaining percentages, time until reset (when known), and the age of the last snapshot. Right-click the bar or choose **Refresh** in the popout to request a refresh; provider fetch cooldowns still apply.
 
 OmniWM polls shortly after startup and every five minutes. The scripts use the credentials already stored by the provider CLIs; they don't renew tokens. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
 
