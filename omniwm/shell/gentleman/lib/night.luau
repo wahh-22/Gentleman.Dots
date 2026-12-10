@@ -2,6 +2,7 @@
 -- Palette roles come from themes/gentleman-blue.luau:
 --   accent = cyan #5CE1FF, tertiaryAccent = blue #347AFF, foreground = #DBE9FF.
 
+local look = require("./look")
 local M = {}
 
 M.FONT = "Kode Mono"
@@ -169,21 +170,35 @@ function M.status(ctx)
 end
 
 local AI_PROVIDERS = {
-    { id = "claude", label = "CLA", windows = { "five_hour", "seven_day" } },
-    { id = "openai", label = "GPT", windows = { "five_hour", "seven_day" } },
-    { id = "opencode-go", label = "OC", windows = { "five_hour", "monthly" } },
+    { id = "claude", label = "CLA", name = "Claude", windows = { "five_hour", "seven_day" } },
+    { id = "openai", label = "GPT", name = "OpenAI Codex", windows = { "five_hour", "seven_day" } },
+    { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "monthly" } },
 }
 
-local function quotaWindow(used: number)
-    local hot = if used >= 90 then "error" elseif used >= 70 then "warning" else nil
+local AI_WINDOW_LABELS = { five_hour = "5h", seven_day = "Week", monthly = "Month" }
+
+local function quotaRemaining(used: number): number
+    return math.clamp(100 - used, 0, 100)
+end
+
+local function quotaTint(remaining: number): string?
+    return if remaining <= 10 then "error" elseif remaining <= 30 then "warning" else nil
+end
+
+local function refreshAIQuota()
+    omniwm.invokeFlexCommand("refresh-ai-quota")
+end
+
+local function quotaWindow(remaining: number)
+    local hot = quotaTint(remaining)
     local color = hot or "accent"
-    local filled = math.ceil(used * 4 / 100)
+    local filled = math.ceil(remaining * 4 / 100)
     local cells = { gap = 1, align = "center" }
     for cell = 1, 4 do
         cells[#cells + 1] = ui.box{ w = 3, h = 8, fill = if cell <= filled then color else color .. "/0.25" }
     end
     return ui.row{ gap = 3, align = "center",
-        ui.row(cells), M.text(tostring(used), hot or "foreground", 11) }
+        ui.row(cells), M.text(tostring(remaining), hot or "foreground", 11) }
 end
 
 function M.ai(ctx)
@@ -194,7 +209,7 @@ function M.ai(ctx)
         for _, window in provider.windows do
             local used = tonumber(vars["ai." .. provider.id .. "." .. window])
             if used ~= nil then
-                group[#group + 1] = quotaWindow(used)
+                group[#group + 1] = quotaWindow(quotaRemaining(used))
             end
         end
         if #group > 0 then
@@ -206,9 +221,75 @@ function M.ai(ctx)
         return ui.box{ w = 0, h = 0 }
     end
     row.hover = "accent/0.12"
-    row.help = "AI quota used — click to refresh"
-    row.onClick = function() omniwm.invokeFlexCommand("refresh-ai-quota") end
+    row.help = "AI quota remaining — click for details, right-click to refresh"
+    row.onClick = ui.popout
+    row.onRightClick = refreshAIQuota
     return ui.row(row)
+end
+
+local function quotaReset(now: number, reset: number?): string
+    if reset == nil then
+        return "reset time unavailable"
+    elseif reset <= now then
+        return "reset due"
+    end
+    local minutes = math.ceil((reset - now) / 60)
+    return string.format("resets in %dh %dm", minutes // 60, minutes % 60)
+end
+
+function M.aiPopout(ctx)
+    local width = look.width
+    local panel = { w = width + 28, look.heading("AI Quota", width) }
+    local vars = ctx.data.vars or {}
+    local now = ctx.data.seconds
+    for _, provider in AI_PROVIDERS do
+        local prefix = "ai." .. provider.id
+        local details = { w = width }
+        local tightest: number? = nil
+        local tightestLabel = ""
+        for _, window in provider.windows do
+            local key = prefix .. "." .. window
+            local used = tonumber(vars[key])
+            if used ~= nil then
+                local remaining = quotaRemaining(used)
+                local label = AI_WINDOW_LABELS[window]
+                if tightest == nil or remaining < tightest then
+                    tightest = remaining
+                    tightestLabel = label
+                end
+                details[#details + 1] = ui.row{ w = width - 24, gap = 8,
+                    look.text{ text = label, size = 13, color = "tertiaryAccent", grow = 1 },
+                    ui.column{ gap = 2, center = false,
+                        ui.row{ gap = 8,
+                            M.text(string.format("%d%% remaining", remaining), quotaTint(remaining) or "foreground", 13),
+                            look.text{ text = string.format("%d%% used", 100 - remaining), size = 11, color = "mutedForeground" } },
+                        look.text{ text = quotaReset(now, tonumber(vars[key .. ".resets"])), size = 11, color = "mutedForeground" } } }
+            end
+        end
+        if tightest ~= nil then
+            local fetched = tonumber(vars[prefix .. ".fetched"])
+            local updated = if fetched then string.format("updated %d min ago", math.max(0, math.floor((now - fetched) / 60)))
+                else "update time unavailable"
+            panel[#panel + 1] = ui.column{ gap = 4, center = false,
+                look.group{ w = width, fill = "accent/0.08",
+                    ui.row{ w = width - 24, gap = 16,
+                        M.text(string.format("%d%%", tightest), quotaTint(tightest) or "accent", 28, "medium"),
+                        ui.column{ gap = 2, center = false,
+                            look.text{ text = provider.name, size = 14, weight = "semibold" },
+                            look.text{ text = tightestLabel .. " remaining", size = 12, color = "tertiaryAccent" },
+                            look.text{ text = updated, size = 11, color = "mutedForeground" } } } },
+                look.group(details) }
+        end
+    end
+    if #panel == 1 then
+        panel[#panel + 1] = look.group{ w = width,
+            look.text{ text = "No quota data", size = 13, color = "mutedForeground" } }
+    end
+    panel[#panel + 1] = ui.row{ w = width, gap = 8, pad = 6, radius = look.radius(8), hover = look.hover,
+        onClick = refreshAIQuota,
+        look.glyph{ name = "arrow.clockwise", w = 16, h = 16, color = "accent" },
+        look.text{ text = "Refresh", size = 13 } }
+    return look.panel(ctx, panel)
 end
 
 -- Dim blue uppercase date and glowing cyan time.

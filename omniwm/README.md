@@ -6,9 +6,11 @@
 
 ## AI quota readout
 
-The Mac bar shows quotas on the right; the Samsung bar shows them next to the centered workspaces. `CLA` (Claude) and `GPT` (OpenAI/Codex) show the 5-hour and 7-day windows; `OC` (OpenCode Go) shows the 5-hour and monthly windows. Each four-cell bar is followed by the integer percentage **used**. Bars are cyan by default; both the bar and number turn yellow at 70% and red at 90%.
+The Mac bar shows quotas on the right; the Samsung bar shows them next to the centered workspaces. `CLA` (Claude) and `GPT` (OpenAI/Codex) show the 5-hour and 7-day windows; `OC` (OpenCode Go) shows the 5-hour and monthly windows. The four cells and the integer next to them show the percentage **remaining** (`100 − used`). Bars are cyan by default; both the bar and number turn yellow at 30% remaining or less and red at 10% or less.
 
-OmniWM polls shortly after startup and every five minutes. Click the readout to request a refresh (the provider fetch cooldowns still apply). The scripts use the credentials already stored by the provider CLIs; they don't renew tokens. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
+Left-click the readout to open **AI Quota**. Each provider highlights its lowest remaining percentage, with remaining and used percentages, time until reset (when known), and the age of the last snapshot. Right-click the bar or choose **Refresh** in the popout to request a refresh; provider fetch cooldowns still apply.
+
+OmniWM polls shortly after startup and every five minutes. The scripts use the credentials already stored by the provider CLIs; they don't renew tokens. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
 
 ## Installation and local edits
 

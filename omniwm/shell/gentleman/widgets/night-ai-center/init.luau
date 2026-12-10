@@ -7,3 +7,7 @@ function render(ctx)
     end
     return night.ai(ctx)
 end
+
+function popout(ctx)
+    return night.aiPopout(ctx)
+end

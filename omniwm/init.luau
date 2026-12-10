@@ -38,10 +38,20 @@ local function refreshAIQuota(force: boolean)
 
         local readings: { [string]: string } = {}
         for line in string.gmatch(result.stdout, "[^\r\n]+") do
-            local provider, window, value = string.match(line, "^([a-z%-]+) ([a-z_]+) (%d+)$")
-            local percent = tonumber(value)
-            if provider and window and value and percent and percent <= 100 then
-                readings["ai." .. provider .. "." .. window] = value
+            local provider, fetched = string.match(line, "^([a-z%-]+) fetched_at (%d+)$")
+            if provider and fetched then
+                readings["ai." .. provider .. ".fetched"] = fetched
+                continue
+            end
+
+            local provider, window, used, reset = string.match(line, "^([a-z%-]+) ([a-z_]+) (%d+) (%S+)$")
+            local percent = tonumber(used)
+            if provider and window and used and percent and percent <= 100 then
+                local key = "ai." .. provider .. "." .. window
+                readings[key] = used
+                if reset and string.match(reset, "^%d+$") then
+                    readings[key .. ".resets"] = reset
+                end
             end
         end
         for key, value in readings do

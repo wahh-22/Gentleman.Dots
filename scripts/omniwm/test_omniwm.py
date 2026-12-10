@@ -59,13 +59,9 @@ class QuotaSummaryTest(unittest.TestCase):
             '[ "$1" != openai ]\n'
         )
 
-    def snapshot(self, provider, **windows):
+    def snapshot(self, provider, *, fetched_at: int | None = 123, **windows):
         path = self.cache / f"ai_quota_{provider}.json"
-        path.write_text(json.dumps({
-            "fetched_at": 123,
-            "windows": {name: {"used": used, "resets_at": None}
-                        for name, used in windows.items()},
-        }))
+        path.write_text(json.dumps({"fetched_at": fetched_at, "windows": windows}))
 
     def summarize(self, *args):
         env = {"HOME": str(self.root), "XDG_CACHE_HOME": str(self.root),
@@ -79,20 +75,34 @@ class QuotaSummaryTest(unittest.TestCase):
         self.assertIn("openai", result.stderr)
         return result.stdout
 
-    def test_summarizes_used_percentages_even_when_one_fetch_fails(self):
-        self.snapshot("claude", seven_day=40, five_hour=12.8)
-        self.snapshot("openai", five_hour=8, seven_day=22)
-        self.snapshot("opencode-go", five_hour=30, monthly=5, seven_day=50)
+    def test_summarizes_quota_and_timestamps_even_when_one_fetch_fails(self):
+        self.snapshot("claude", seven_day={"used": 40, "resets_at": None},
+                      five_hour={"used": 12.8, "resets_at": 18000})
+        self.snapshot("openai", fetched_at=120, five_hour={"used": 8},
+                      seven_day={"used": 22, "resets_at": 604800})
+        self.snapshot("opencode-go", five_hour={"used": 30},
+                      monthly={"used": 5, "resets_at": 2592000}, seven_day={"used": 50})
         self.assertEqual(self.summarize(),
-                         "claude five_hour 12\nclaude seven_day 40\n"
-                         "openai five_hour 8\nopenai seven_day 22\n"
-                         "opencode-go five_hour 30\nopencode-go monthly 5\n")
+                         "claude five_hour 12 18000\nclaude seven_day 40 -\nclaude fetched_at 123\n"
+                         "openai five_hour 8 -\nopenai seven_day 22 604800\nopenai fetched_at 120\n"
+                         "opencode-go five_hour 30 -\nopencode-go monthly 5 2592000\nopencode-go fetched_at 123\n")
 
     def test_force_skips_missing_providers_and_unusable_windows(self):
-        self.snapshot("claude", five_hour=0)
-        self.snapshot("opencode-go", five_hour="8", monthly=100)
+        self.snapshot("claude", five_hour={"used": 0})
+        self.snapshot("opencode-go", fetched_at=None, five_hour={"used": "8"},
+                      monthly={"used": 100, "resets_at": "bad"})
         self.assertEqual(self.summarize("--force"),
-                         "claude five_hour 0\nopencode-go monthly 100\n")
+                         "claude five_hour 0 -\nclaude fetched_at 123\nopencode-go monthly 100 -\n")
+
+
+class QuotaPublicationTest(unittest.TestCase):
+    def test_init_publishes_quota_timestamps(self):
+        init = (CONFIG / "init.luau").read_text()
+        self.assertIn('local key = "ai." .. provider .. "." .. window', init)
+        self.assertIn('readings[key] = used', init)
+        self.assertIn('readings[key .. ".resets"] = reset', init)
+        self.assertIn('readings["ai." .. provider .. ".fetched"] = fetched', init)
+        self.assertIn('omniwm.dispatch("shell", "set", key, value)', init)
 
 
 class ActivationTest(unittest.TestCase):
