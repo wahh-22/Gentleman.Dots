@@ -59,33 +59,34 @@ keybind = ctrl+shift+s=write_scrollback_file:paste
 
 
 # ┌──────────────────────────────────────────────────────────────────────────────┐
-# │                           GENTLEMAN THEME                                    │
+# │                         GENTLEMAN BLUE THEME                                 │
 # └──────────────────────────────────────────────────────────────────────────────┘
 
 # --- Base Colors ---
-background = 06080f
-foreground = f3f6f9
-cursor-color = e0c15a
-selection-background = 263356
-selection-foreground = f3f6f9
+background = 05070F
+foreground = DBE9FF
+cursor-color = DBE9FF
+cursor-text = 05070F
+selection-background = 1C2C54
+selection-foreground = DBE9FF
 
 # --- Normal Colors ---
-palette = 0=#06080f
-palette = 1=#cb7c94
-palette = 2=#b7cc85
-palette = 3=#ffe066
-palette = 4=#7fb4ca
-palette = 5=#ff8dd7
-palette = 6=#7aa89f
-palette = 7=#f3f6f9
+palette = 0=#05070F
+palette = 1=#FF6B7A
+palette = 2=#4DFF88
+palette = 3=#FFD23D
+palette = 4=#347AFF
+palette = 5=#7C5CFF
+palette = 6=#5CE1FF
+palette = 7=#DBE9FF
 
 # --- Bright Colors ---
-palette = 8=#8a8fa3
-palette = 9=#de8fa8
-palette = 10=#d1e8a9
-palette = 11=#fff7b1
-palette = 12=#a3d4d5
-palette = 13=#ffaeea
-palette = 14=#7fb4ca
-palette = 15=#f3f6f9
+palette = 8=#4A5578
+palette = 9=#FF6B7A
+palette = 10=#4DFF88
+palette = 11=#FFD23D
+palette = 12=#347AFF
+palette = 13=#7C5CFF
+palette = 14=#5CE1FF
+palette = 15=#DBE9FF
 

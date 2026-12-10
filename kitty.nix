@@ -98,41 +98,42 @@
 
 
     # ┌──────────────────────────────────────────────────────────────────────────────┐
-    # │                           GENTLEMAN THEME                                    │
+    # │                         GENTLEMAN BLUE THEME                                 │
     # └──────────────────────────────────────────────────────────────────────────────┘
 
     # --- Base Colors ---
-    background            #06080f
-    foreground            #f3f6f9
-    cursor                #e0c15a
-    selection_background  #263356
-    selection_foreground  #f3f6f9
-    url_color             #7fb4ca
+    background            #05070F
+    foreground            #DBE9FF
+    cursor                #DBE9FF
+    cursor_text_color     #05070F
+    selection_background  #1C2C54
+    selection_foreground  #DBE9FF
+    url_color             #5CE1FF
 
     # --- Tabs ---
-    active_tab_background   #263356
-    active_tab_foreground   #f3f6f9
-    inactive_tab_background #06080f
-    inactive_tab_foreground #8a8fa3
+    active_tab_background   #347AFF
+    active_tab_foreground   #05070F
+    inactive_tab_background #070B1A
+    inactive_tab_foreground #5CE1FF
 
     # --- Normal Colors ---
-    color0  #06080f
-    color1  #cb7c94
-    color2  #b7cc85
-    color3  #ffe066
-    color4  #7fb4ca
-    color5  #ff8dd7
-    color6  #7aa89f
-    color7  #f3f6f9
+    color0  #05070F
+    color1  #FF6B7A
+    color2  #4DFF88
+    color3  #FFD23D
+    color4  #347AFF
+    color5  #7C5CFF
+    color6  #5CE1FF
+    color7  #DBE9FF
 
     # --- Bright Colors ---
-    color8  #8a8fa3
-    color9  #de8fa8
-    color10 #d1e8a9
-    color11 #fff7b1
-    color12 #a3d4d5
-    color13 #ffaeea
-    color14 #7fb4ca
-    color15 #f3f6f9
+    color8  #4A5578
+    color9  #FF6B7A
+    color10 #4DFF88
+    color11 #FFD23D
+    color12 #347AFF
+    color13 #7C5CFF
+    color14 #5CE1FF
+    color15 #DBE9FF
   '';
 }

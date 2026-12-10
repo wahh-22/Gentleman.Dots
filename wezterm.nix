@@ -9,49 +9,32 @@ local wezterm = require("wezterm")
 -- Initialize an empty configuration table
 local config = {}
 
--- OldWorld Theme
--- config.colors = {
---foreground = "--C9C7CD",
---background = "--000000",
---
---cursor_bg = "--92A2D5",
---cursor_fg = "--C9C7CD",
---cursor_border = "--92A2D5",
---
---selection_fg = "--C9C7CD",
---selection_bg = "--3B4252",
---
---scrollbar_thumb = "--4C566A",
---split = "--4C566A",
---
---ansi = {
---	"--000000",
---	"--EA83A5",
---	"--90B99F",
---	"--E6B99D",
---	"--85B5BA",
---	"--92A2D5",
---	"--85B5BA",
---	"--C9C7CD",
---},
---
---brights = {
---	"--4C566A",
---	"--EA83A5",
---	"--90B99F",
---	"--E6B99D",
---	"--85B5BA",
---	"--92A2D5",
---	"--85B5BA",
---	"--C9C7CD",
---},
---
---indexed = {
---	[16] = "--F5A191",
---	[17] = "--E29ECA",
- 	},
- }
-config.color_scheme = 'Kanagawa (Gogh)'
+config.color_schemes = {
+	['Gentleman Blue'] = {
+		background = '#05070F',
+		foreground = '#DBE9FF',
+		cursor_bg = '#DBE9FF',
+		cursor_fg = '#05070F',
+		cursor_border = '#DBE9FF',
+		selection_bg = '#1C2C54',
+		selection_fg = '#DBE9FF',
+		ansi = {
+			'#05070F', '#FF6B7A', '#4DFF88', '#FFD23D',
+			'#347AFF', '#7C5CFF', '#5CE1FF', '#DBE9FF',
+		},
+		brights = {
+			'#4A5578', '#FF6B7A', '#4DFF88', '#FFD23D',
+			'#347AFF', '#7C5CFF', '#5CE1FF', '#DBE9FF',
+		},
+		tab_bar = {
+			background = '#05070F',
+			active_tab = { bg_color = '#347AFF', fg_color = '#05070F' },
+			inactive_tab = { bg_color = '#070B1A', fg_color = '#5CE1FF' },
+		},
+	},
+}
+-- Previous built-in alternative: 'Kanagawa (Gogh)'
+config.color_scheme = 'Gentleman Blue'
 config.window_padding = {
 	top = 0,
 	right = 0,
