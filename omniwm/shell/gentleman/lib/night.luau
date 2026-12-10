@@ -202,17 +202,28 @@ local function refreshAIQuota()
     omniwm.invokeFlexCommand("refresh-ai-quota")
 end
 
-local function quotaWindow(remaining: number, tag: string)
-    local hot = quotaTint(remaining)
+-- Shared Night City meter: blue tag, 4 cells and the integer value.
+-- `hot` is nil (cyan), "warning" or "error". Used by the AI quota readout and
+-- the CPU / memory stats widgets.
+function M.meter(tag: string, value: number, hot: string?)
     local color = hot or "accent"
-    local filled = math.ceil(remaining * 4 / 100)
+    local filled = math.ceil(math.clamp(value, 0, 100) * 4 / 100)
     local cells = { gap = 1, align = "center" }
     for cell = 1, 4 do
         cells[#cells + 1] = ui.box{ w = 3, h = 8, fill = if cell <= filled then color else color .. "/0.25" }
     end
     return ui.row{ gap = 3, align = "center",
         M.text(tag, "tertiaryAccent", 9, "bold"),
-        ui.row(cells), M.text(tostring(remaining), hot or "foreground", 11) }
+        ui.row(cells), M.text(tostring(math.round(value)), hot or "foreground", 11) }
+end
+
+-- Usage meters (CPU, memory): yellow from 70%, red from 90%.
+function M.usageTint(used: number): string?
+    return if used >= 90 then "error" elseif used >= 70 then "warning" else nil
+end
+
+local function quotaWindow(remaining: number, tag: string)
+    return M.meter(tag, remaining, quotaTint(remaining))
 end
 
 -- Thin dim-blue vertical rule between providers.

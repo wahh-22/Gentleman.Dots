@@ -3,6 +3,9 @@
 
 local look = require("../lib/look")
 local stats = require("../lib/stats")
+local night = require("../lib/night")
+
+local METER_TAGS = { cpu = "CPU", memory = "MEM" }
 
 local function meter(ctx, entry, variant: string)
     local color = if entry.hot then "warning" else "accent"
@@ -20,9 +23,8 @@ local function meter(ctx, entry, variant: string)
     if variant == "graph" then
         return ui.row{ gap = 5 * scale, glyph, stats.sparkline(entry.history, 34 * scale, 16 * scale, color), reading }
     end
-    return ui.row{ gap = 5 * scale, glyph, reading,
-        ui.progress{ value = entry.value / 100, w = 24 * scale, h = 3 * scale, radius = 1.5 * scale,
-            fill = "foreground/0.08", color = color, animate = "ease" } }
+    -- gentleman profile: Night City meter shared with the AI quota readout.
+    return night.meter(METER_TAGS[entry.key] or string.upper(entry.key), entry.value, night.usageTint(entry.value))
 end
 
 function render(ctx)
