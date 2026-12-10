@@ -15,7 +15,7 @@ Source of truth today: `~/.config/omniwm/` on this Mac (built interactively, not
 
 - T1 (S1) Live revert: clock left click opens OmniWM's calendar; remove the failing `open-notification-center` init.luau command; bind ctrl+option+N (symbolic hotkey 163). Route: inline. Commit: n/a (live config). Evidence: clock widgets have no invokeFlexCommand; `~/.config/omniwm/init.luau` moved to /tmp backup; hotkey 163 = (110, 45, 786432) enabled.
 - T2 (S1-S5) Import `~/.config/omniwm` into `omniwm/` in the repo and install it from `omniwm.nix` (copy on activation) together with the hotkey 163 defaults; update docs and tests. Route: worker. Commit: cfc54a1. Evidence: 32 files byte-identical to ~/.config/omniwm (font copied by parent); test_omniwm.py 15 OK (RED: installOmniWMConfig absent, then init.luau absent), verifier regressions 2 OK; nix build activationPackage rc=0.
-- T3 (S2-S4) Home Manager switch and verify the installed files match the repo and OmniWM loads them without errors. Route: inline. Commit: n/a.
+- T3 (S2-S4) Home Manager switch and verify the installed files match the repo and OmniWM loads them without errors. Route: inline. Commit: n/a. Evidence: switch rc=0, installOmniWMConfig ran; 32 installed files identical to repo; settings.luau writable; shell/default kept; hotkey 163 = (110,45,786432) enabled; no OmniWM Rejected/error lines. Pending: user confirmation that the clock click opens Notification Center.
 
 ## Log
 
