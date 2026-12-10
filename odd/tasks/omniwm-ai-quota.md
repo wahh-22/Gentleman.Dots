@@ -15,7 +15,7 @@ Reference implementation: branch `wahh-omniwm`, checkout `/tmp/gdots-wahh-omniwm
 
 ## Tasks
 
-- T1 (S1-S7) Port the fetch script into `omniwm/scripts/`, add a summary step, the init.luau timer + vars, the `night-ai` / `night-ai-center` widgets, shell.luau placement, install + tests. Route: worker. Commit: pending.
+- T1 (S1-S7) Port the fetch script into `omniwm/scripts/`, add a summary step, the init.luau timer + vars, the `night-ai` / `night-ai-center` widgets, shell.luau placement, install + tests. Route: worker. Commit: f3a5f67. Evidence: fetch script identical to reference except name/cache dir; test_omniwm.py 17 OK (RED: 3 failures before), verifier 2 OK; bash -n ok; nix build activationPackage rc=0.
 - T2 (S5-S7) Home Manager switch and verify the bar shows the three providers. Route: inline. Commit: n/a.
 
 ## Log
