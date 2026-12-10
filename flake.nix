@@ -120,6 +120,13 @@
                 nerd-fonts.iosevka-term
               ];
 
+              # Lazygit Gentleman Blue theme. Without XDG_CONFIG_HOME, Lazygit on
+              # macOS reads ~/Library/Application Support/lazygit/config.yml. Home
+              # Manager refuses to replace an existing unmanaged file: move or merge
+              # it before activation. With XDG_CONFIG_HOME set, Lazygit reads
+              # $XDG_CONFIG_HOME/lazygit instead, which this static target ignores.
+              home.file."Library/Application Support/lazygit/config.yml".source = ./config/lazygit/config.yml;
+
               # Enable programs explicitly (critical for binaries to appear)
               # All program enables are centralized here
               programs.neovim.enable = false;
