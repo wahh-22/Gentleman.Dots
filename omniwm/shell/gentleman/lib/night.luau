@@ -226,7 +226,8 @@ function M.ai(ctx)
     for _, provider in AI_PROVIDERS do
         local group = { gap = 6, align = "center" }
         for _, window in provider.windows do
-            local used = tonumber(vars["ai." .. provider.id .. "." .. window])
+            -- The monthly window is only shown in the detail popout.
+            local used = if window == "monthly" then nil else tonumber(vars["ai." .. provider.id .. "." .. window])
             if used ~= nil then
                 group[#group + 1] = quotaWindow(quotaRemaining(used), AI_BAR_LABELS[window])
             end
