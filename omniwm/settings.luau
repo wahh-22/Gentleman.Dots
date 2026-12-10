@@ -58,15 +58,17 @@ local settings: OmniWMSettings = {
         {
             bundleId = "com.hnc.Discord",
             id = "AF752D95-8497-4844-BE20-4C93E73BAEF2",
-            -- Discord + WhatsApp side by side on the Mac: 55% + 44% fit 1470pt.
-            initialContainerPrimarySpan = 0.55,
+            -- Discord + WhatsApp float so both keep their ~800pt minimum width and
+            -- overlap inside the Mac screen (as with yabai) instead of the Niri
+            -- strip pushing one off screen. Place them once; the apps remember.
+            layout = "float",
             minHeight = 500,
             minWidth = 800,
         },
         {
             bundleId = "net.whatsapp.WhatsApp",
             id = "816B64D5-18E1-44E5-9195-409A9A670E20",
-            initialContainerPrimarySpan = 0.44,
+            layout = "float",
         },
         {
             bundleId = "com.mitchellh.ghostty",
