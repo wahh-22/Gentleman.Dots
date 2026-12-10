@@ -311,6 +311,8 @@
 
     # Copy minimal configuration
     cp -r ${toString ./nvim-oil-minimal}/* "$OIL_MINIMAL_DIR/" 2>/dev/null || true
+    mkdir -p "$OIL_MINIMAL_DIR/colors"
+    cp "${./nvim/colors/gentleman-blue.lua}" "$OIL_MINIMAL_DIR/colors/"
     chmod -R u+w "$OIL_MINIMAL_DIR" 2>/dev/null || true
 
     echo "Oil minimal configuration copied to $OIL_MINIMAL_DIR"

@@ -98,15 +98,12 @@ if not vim.loop.fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 
--- Setup only Oil.nvim and theme
+-- Setup Oil.nvim and keep Kanagawa available as an alternate theme
 require("lazy").setup({
     {
         "Gentleman-Programming/gentleman-kanagawa-blur",
         name = "gentleman-kanagawa-blur",
-        priority = 1000,
-        config = function()
-            vim.cmd.colorscheme("gentleman-kanagawa-blur")
-        end,
+        lazy = true,
     },
     {
         "stevearc/oil.nvim",
@@ -199,6 +196,11 @@ require("lazy").setup({
         },
     },
 })
+
+-- Oil launches with -u, so add the directory containing this init after lazy.nvim resets runtimepath.
+local config_dir = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h")
+vim.opt.rtp:prepend(config_dir)
+vim.cmd.colorscheme("gentleman-blue")
 
 -- Quick quit mapping
 vim.keymap.set("n", "q", "<CMD>qa!<CR>")
