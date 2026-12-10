@@ -2,6 +2,9 @@
 # With --check-platform, perform only the pre-write Home Manager guard.
 # The optional app path argument permits isolated tests of /Applications.
 set -u
+# Home Manager activation runs with a Nix-only PATH; sw_vers and launchctl live
+# in macOS system dirs. Append them so earlier PATH entries (test mocks) win.
+PATH="$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
 
 unsupported() {
   printf 'OmniWM requires Apple Silicon and macOS 26 or later.\n' >&2
