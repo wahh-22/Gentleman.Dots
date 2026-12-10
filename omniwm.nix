@@ -25,7 +25,7 @@ in
       (
         shopt -s dotglob nullglob
         copyOmniWMConfig() {
-          local source="$1" destination="$2" item target
+          local source="$1" destination="$2" item target mode
           if [ ! -d "$destination" ]; then
             ${pkgs.coreutils}/bin/install -d -m 0755 -- "$destination"
           fi
@@ -34,8 +34,10 @@ in
             if [ -d "$item" ]; then
               copyOmniWMConfig "$item" "$target"
             else
-              # Copy store files as writable files without touching unmanaged siblings.
-              ${pkgs.coreutils}/bin/install -m 0644 -- "$item" "$target"
+              # Keep managed copies writable, with shell scripts also executable.
+              mode=0644
+              case "$target" in "$HOME/.config/omniwm/scripts/"*.sh) mode=0755 ;; esac
+              ${pkgs.coreutils}/bin/install -m "$mode" -- "$item" "$target"
             fi
           done
         }

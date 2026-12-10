@@ -168,6 +168,49 @@ function M.status(ctx)
     return ui.row(row)
 end
 
+local AI_PROVIDERS = {
+    { id = "claude", label = "CLA", windows = { "five_hour", "seven_day" } },
+    { id = "openai", label = "GPT", windows = { "five_hour", "seven_day" } },
+    { id = "opencode-go", label = "OC", windows = { "five_hour", "monthly" } },
+}
+
+local function quotaWindow(used: number)
+    local hot = if used >= 90 then "error" elseif used >= 70 then "warning" else nil
+    local color = hot or "accent"
+    local filled = math.ceil(used * 4 / 100)
+    local cells = { gap = 1, align = "center" }
+    for cell = 1, 4 do
+        cells[#cells + 1] = ui.box{ w = 3, h = 8, fill = if cell <= filled then color else color .. "/0.25" }
+    end
+    return ui.row{ gap = 3, align = "center",
+        ui.row(cells), M.text(tostring(used), hot or "foreground", 11) }
+end
+
+function M.ai(ctx)
+    local row = { gap = 8, align = "center" }
+    local vars = ctx.data.vars or {}
+    for _, provider in AI_PROVIDERS do
+        local group = { gap = 4, align = "center" }
+        for _, window in provider.windows do
+            local used = tonumber(vars["ai." .. provider.id .. "." .. window])
+            if used ~= nil then
+                group[#group + 1] = quotaWindow(used)
+            end
+        end
+        if #group > 0 then
+            table.insert(group, 1, M.text(provider.label, "tertiaryAccent", 10, "bold"))
+            row[#row + 1] = ui.row(group)
+        end
+    end
+    if #row == 0 then
+        return ui.box{ w = 0, h = 0 }
+    end
+    row.hover = "accent/0.12"
+    row.help = "AI quota used — click to refresh"
+    row.onClick = function() omniwm.invokeFlexCommand("refresh-ai-quota") end
+    return ui.row(row)
+end
+
 -- Dim blue uppercase date and glowing cyan time.
 function M.clock(ctx)
     local d = ctx.data

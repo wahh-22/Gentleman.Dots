@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Exercise the OmniWM Home Manager activation with fake macOS commands only."""
+"""Exercise the OmniWM activation and quota summary without live services."""
 
 import json
+import os
 import re
 import shlex
 import shutil
@@ -37,6 +38,61 @@ class ImportsTest(unittest.TestCase):
             "./raycast.nix",
         ])
         self.assertTrue((ROOT / "omniwm.nix").is_file())
+
+
+class QuotaSummaryTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="omniwm quota test ; ")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.cache = self.root / "omniwm"
+        self.cache.mkdir()
+        self.log = self.root / "fetch.log"
+        self.summary = self.root / "ai-quota.sh"
+        # Run the actual summary next to a fake fetcher, never the credential reader.
+        original = CONFIG / "scripts/ai-quota.sh"
+        self.assertTrue(original.is_file(), f"missing summary script: {original}")
+        shutil.copyfile(original, self.summary)
+        (self.root / "ai-quota-fetch.sh").write_text(
+            'printf "%s\\n" "$*" >> "$FETCH_LOG"\n'
+            'printf "fetcher stdout is not a summary\\n"\n'
+            '[ "$1" != openai ]\n'
+        )
+
+    def snapshot(self, provider, **windows):
+        path = self.cache / f"ai_quota_{provider}.json"
+        path.write_text(json.dumps({
+            "fetched_at": 123,
+            "windows": {name: {"used": used, "resets_at": None}
+                        for name, used in windows.items()},
+        }))
+
+    def summarize(self, *args):
+        env = {"HOME": str(self.root), "XDG_CACHE_HOME": str(self.root),
+               "FETCH_LOG": str(self.log), "PATH": os.environ.get("PATH", os.defpath)}
+        result = subprocess.run(["/bin/bash", str(self.summary), *args], env=env,
+                                text=True, capture_output=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        suffix = " --force" if args else ""
+        self.assertCountEqual(self.log.read_text().splitlines(),
+                              [provider + suffix for provider in ("claude", "openai", "opencode-go")])
+        self.assertIn("openai", result.stderr)
+        return result.stdout
+
+    def test_summarizes_used_percentages_even_when_one_fetch_fails(self):
+        self.snapshot("claude", seven_day=40, five_hour=12.8)
+        self.snapshot("openai", five_hour=8, seven_day=22)
+        self.snapshot("opencode-go", five_hour=30, monthly=5, seven_day=50)
+        self.assertEqual(self.summarize(),
+                         "claude five_hour 12\nclaude seven_day 40\n"
+                         "openai five_hour 8\nopenai seven_day 22\n"
+                         "opencode-go five_hour 30\nopencode-go monthly 5\n")
+
+    def test_force_skips_missing_providers_and_unusable_windows(self):
+        self.snapshot("claude", five_hour=0)
+        self.snapshot("opencode-go", five_hour="8", monthly=100)
+        self.assertEqual(self.summarize("--force"),
+                         "claude five_hour 0\nopencode-go monthly 100\n")
 
 
 class ActivationTest(unittest.TestCase):
@@ -322,7 +378,16 @@ exit 1''')
             "shell/gentleman/lib/look.luau", "shell/gentleman/themes/gentleman-blue.luau",
             "shell/gentleman/widgets/clock/init.luau",
             "shell/gentleman/widgets/clock-center/init.luau",
+            "shell/gentleman/widgets/night-ai/init.luau",
+            "shell/gentleman/widgets/night-ai-center/init.luau",
+            "scripts/ai-quota.sh", "scripts/ai-quota-fetch.sh",
         )}, files)
+        for script_name in ("ai-quota.sh", "ai-quota-fetch.sh"):
+            self.assertTrue((target / "scripts" / script_name).stat().st_mode & stat.S_IXUSR)
+        init = (target / "init.luau").read_text()
+        self.assertRegex(init, r"omniwm\.timer\(\{\s*everySeconds\s*=\s*300\s*\}")
+        self.assertRegex(init, r"omniwm\.timer\(\{\s*afterSeconds\s*=\s*\d+\s*\}")
+        self.assertRegex(init, r'omniwm\.command\("refresh-ai-quota",[^}]+fromWidgets\s*=\s*true')
         for path in sorted(files):
             with self.subTest(path=path):
                 installed = target / path

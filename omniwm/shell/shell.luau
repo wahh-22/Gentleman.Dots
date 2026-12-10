@@ -1,18 +1,18 @@
 -- Gentleman profile: Night City blue with a cyberpunk neon accent.
--- The profile folder ~/.config/omniwm/shell/gentleman/ only adds the theme;
--- widgets come from OmniWM's managed default/ profile.
+-- The gentleman profile provides the theme and custom widgets.
 return {
     profile = "gentleman",
     profiles = {
         gentleman = {
             theme = "gentleman-blue",
 
-            -- Layout modeled on the reference bar: OmniWM + workspaces on the
-            -- left, nothing centered, system status on the right.
+            -- Mac: workspaces on the left and quota/system status on the right.
+            -- Samsung: workspaces, quota and status in one centered group.
             leading = { "night-workspaces" },
             center = {
                 -- Samsung: one centered group (each *-center widget is empty on the Mac).
                 "night-workspaces-center",
+                "night-ai-center",
                 "stats-center",
                 "volume-center",
                 "wifi-center",
@@ -21,7 +21,8 @@ return {
                 "clock-center",
             },
             trailing = {
-                -- Mac: OmniWM's status buttons (copies that are empty on the Samsung).
+                -- Mac: quota and status widgets (empty on the Samsung).
+                "night-ai",
                 "stats",
                 "volume",
                 "wifi",

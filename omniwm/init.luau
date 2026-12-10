@@ -1,5 +1,5 @@
 --!strict
--- Custom commands only: no shortcuts here, OmniWM's default keymap stays as is.
+-- No shortcuts here: OmniWM's default keymap stays as is.
 
 -- Open macOS Notification Center (notifications + widgets such as Stocks and
 -- Calendar) by pressing its native shortcut ctrl+option+N (symbolic hotkey 163,
@@ -15,3 +15,53 @@ omniwm.command("open-notification-center", function()
         end
     end)
 end, { fromWidgets = true }) -- exported so the bar clock widget can invoke it
+
+local published: { [string]: string } = {}
+
+local function refreshAIQuota(force: boolean)
+    -- Luau's sandbox does not expose os.getenv. Resolve HOME inside the shell,
+    -- keeping the path quoted and the optional flag in a separate argv slot.
+    local argv = {
+        "/bin/sh", "-c", 'exec /bin/bash "$HOME/.config/omniwm/scripts/ai-quota.sh" "$@"', "ai-quota",
+    }
+    if force then
+        argv[#argv + 1] = "--force"
+    end
+    omniwm.launch(argv, function(result)
+        if result.status ~= "exited" or result.code ~= 0 or result.stdoutTruncated then
+            omniwm.log("AI quota refresh failed:", result.status, result.code, result.stderr, result.error)
+            return
+        end
+        if result.stderr ~= "" then
+            omniwm.log(result.stderr)
+        end
+
+        local readings: { [string]: string } = {}
+        for line in string.gmatch(result.stdout, "[^\r\n]+") do
+            local provider, window, value = string.match(line, "^([a-z%-]+) ([a-z_]+) (%d+)$")
+            local percent = tonumber(value)
+            if provider and window and value and percent and percent <= 100 then
+                readings["ai." .. provider .. "." .. window] = value
+            end
+        end
+        for key, value in readings do
+            omniwm.dispatch("shell", "set", key, value)
+        end
+        for key in published do
+            if readings[key] == nil then
+                omniwm.dispatch("shell", "unset", key)
+            end
+        end
+        published = readings
+    end)
+end
+
+local function pollAIQuota()
+    refreshAIQuota(false)
+end
+
+omniwm.timer({ afterSeconds = 2 }, pollAIQuota)
+omniwm.timer({ everySeconds = 300 }, pollAIQuota)
+omniwm.command("refresh-ai-quota", function()
+    refreshAIQuota(true)
+end, { fromWidgets = true })
