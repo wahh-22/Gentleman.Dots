@@ -14,8 +14,8 @@ Reference checkout: `/tmp/gdots-wahh-omniwm`. Fork point: `git merge-base wahh-o
 
 ## Tasks
 
-- T1 (S1-S6) Replay the fork's nvim changes file by file and verify. Route: worker. Commit: pending.
-- T2 (S6) Home Manager switch and verify a full headless Neovim startup without errors. Route: inline. Commit: n/a.
+- T1 (S1-S6) Replay the fork's nvim changes file by file and verify. Route: worker. Commit: 761fc39. Evidence: 16 files; 15 non-UI files match the fork blobs; ui.lua keeps S3 items; luac -p 16 PASS; each plugin spec loads headless.
+- T2 (S6) Home Manager switch and verify a full headless Neovim startup without errors. Route: inline. Commit: n/a. Evidence: switch rc=0; dadbod.lua installed; full headless startup in a temp cwd: colors=gentleman-blue, :DBUI exists, 0 error messages (the upstream snacks.picker/obsidian error is gone). Live DB connections / SSH tunnels not tested.
 
 ## Log
 
