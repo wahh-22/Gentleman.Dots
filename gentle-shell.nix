@@ -4,8 +4,11 @@
 # Leader = ctrl-a (Herdr's prefix; press it twice to send ctrl-a to a terminal).
 # Defaults that already match Herdr stay: h j k l focus, v split right, x close
 # pane, z zoom, n / p next / previous tab, 1..9 go to tab, b sidebar. Added:
-# - split down, shift-x close tab, w workspaces, alt-k / alt-j previous / next
-# workspace, tab / shift-tab next / previous pane, r pane mode, ? palette.
+# - split down, shift-x close tab, w and shift-n workspaces (no create action
+# exists; the picker creates them), alt-k / alt-j previous / next workspace,
+# tab / shift-tab next / previous pane, r pane mode, ? palette.
+# Agent vs terminal: the key alone opens an agent, with shift a terminal:
+# c / shift-c tab, a / shift-a split pane. Canvas tab moves to o.
 # Format: gentle-shell-gpui docs/integrations.md "Keymap file".
 # The file is copied, not linked, so Settings > Keyboard can still write to it;
 # the repo copy wins on the next switch. "Reload keymap" in the app applies it.
