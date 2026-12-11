@@ -6,6 +6,7 @@
     ".config/fish/themes/gentleman-blue.fish".source = ./fish/themes/gentleman-blue.fish;
     ".config/fish/functions/fish-theme.fish".source = ./fish/functions/fish-theme.fish;
     ".config/fish/functions/gentleman-theme-init.fish".source = ./fish/functions/gentleman-theme-init.fish;
+    ".config/fish/functions/gz.fish".source = ./fish/functions/gz.fish;
     ".config/atuin/themes/gentleman.toml".source = ./atuin/themes/gentleman.toml;
     ".config/atuin/themes/gentleman-cute.toml".source = ./atuin/themes/gentleman-cute.toml;
     ".config/atuin/themes/gentleman-blue.toml".source = ./atuin/themes/gentleman-blue.toml;
