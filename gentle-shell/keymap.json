@@ -3,7 +3,7 @@
   "bindings": [
     {"keys": "leader -", "action": "gentle::SplitDown"},
     {"keys": "leader shift-v", "action": "gentle::NewTerminalPane"},
-    {"keys": "leader shift-_", "action": "gentle::NewTerminalPane"},
+    {"keys": "leader _", "action": "gentle::NewTerminalPane"},
     {"keys": "leader shift-x", "action": "gentle::CloseTab"},
     {"keys": "leader w", "action": "gentle::OpenWorkspaces"},
     {"keys": "leader shift-n", "action": "gentle::OpenWorkspaces"},
