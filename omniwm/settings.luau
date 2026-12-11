@@ -308,7 +308,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.0",
         },
         {
-            binding = "Option+Shift+1",
+            binding = "Unassigned", -- Option+Shift+1 lives in init.luau (move + follow)
             id = "moveToWorkspace.0",
         },
         {
@@ -316,7 +316,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.1",
         },
         {
-            binding = "Option+Shift+2",
+            binding = "Unassigned", -- Option+Shift+2 lives in init.luau (move + follow)
             id = "moveToWorkspace.1",
         },
         {
@@ -324,7 +324,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.2",
         },
         {
-            binding = "Option+Shift+3",
+            binding = "Unassigned", -- Option+Shift+3 lives in init.luau (move + follow)
             id = "moveToWorkspace.2",
         },
         {
@@ -332,7 +332,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.3",
         },
         {
-            binding = "Option+Shift+4",
+            binding = "Unassigned", -- Option+Shift+4 lives in init.luau (move + follow)
             id = "moveToWorkspace.3",
         },
         {
@@ -340,7 +340,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.4",
         },
         {
-            binding = "Option+Shift+5",
+            binding = "Unassigned", -- Option+Shift+5 lives in init.luau (move + follow)
             id = "moveToWorkspace.4",
         },
         {
@@ -348,7 +348,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.5",
         },
         {
-            binding = "Option+Shift+6",
+            binding = "Unassigned", -- Option+Shift+6 lives in init.luau (move + follow)
             id = "moveToWorkspace.5",
         },
         {
@@ -356,7 +356,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.6",
         },
         {
-            binding = "Option+Shift+7",
+            binding = "Unassigned", -- Option+Shift+7 lives in init.luau (move + follow)
             id = "moveToWorkspace.6",
         },
         {
@@ -364,7 +364,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.7",
         },
         {
-            binding = "Option+Shift+8",
+            binding = "Unassigned", -- Option+Shift+8 lives in init.luau (move + follow)
             id = "moveToWorkspace.7",
         },
         {
@@ -372,7 +372,7 @@ local settings: OmniWMSettings = {
             id = "switchWorkspace.8",
         },
         {
-            binding = "Option+Shift+9",
+            binding = "Unassigned", -- Option+Shift+9 lives in init.luau (move + follow)
             id = "moveToWorkspace.8",
         },
         {

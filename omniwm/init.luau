@@ -175,3 +175,13 @@ omniwm.keymap.set("Option+Return", function(ctx)
         omniwm.dispatch(omniwm.cmd.toggleFullscreen())
     end
 end)
+
+-- Option+Shift+1..9: send the focused window to workspace N and follow it there
+-- (OmniWM's moveToWorkspace stays on the current workspace). The Settings
+-- bindings for moveToWorkspace.0-8 are unassigned to avoid override notices.
+for n = 1, 9 do
+    omniwm.keymap.set("Option+Shift+" .. n, function()
+        omniwm.dispatch(omniwm.cmd.moveToWorkspace(n))
+        omniwm.dispatch(omniwm.cmd.switchWorkspace(n))
+    end)
+end
