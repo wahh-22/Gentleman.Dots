@@ -5,7 +5,8 @@
 # Defaults that already match Herdr stay: h j k l focus, v split right, x close
 # pane, z zoom, n / p next / previous tab, 1..9 go to tab, b sidebar. Added:
 # - split down, shift-x close tab, w and shift-n workspaces (no create action
-# exists; the picker creates them), alt-k / alt-j previous / next workspace,
+# exists; the picker creates them), shift-k / shift-j previous / next workspace (alt-k / alt-j
+# belong to OmniWM),
 # tab / shift-tab next / previous pane, r pane mode, ? palette.
 # Agent vs terminal: the key alone opens an agent, with shift a terminal:
 # c / shift-c tab. Splits stay on v (right) and - (down); shift-v / _
