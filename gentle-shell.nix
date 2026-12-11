@@ -8,7 +8,8 @@
 # exists; the picker creates them), alt-k / alt-j previous / next workspace,
 # tab / shift-tab next / previous pane, r pane mode, ? palette.
 # Agent vs terminal: the key alone opens an agent, with shift a terminal:
-# c / shift-c tab, a / shift-a split pane. Canvas tab moves to o.
+# c / shift-c tab. Splits stay on v (right) and - (down); shift-v / shift--
+# split with a terminal (the app picks the direction). Canvas tab moves to o.
 # Format: gentle-shell-gpui docs/integrations.md "Keymap file".
 # The file is copied, not linked, so Settings > Keyboard can still write to it;
 # the repo copy wins on the next switch. "Reload keymap" in the app applies it.
