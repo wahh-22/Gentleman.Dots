@@ -34,7 +34,7 @@ class ImportsTest(unittest.TestCase):
             "./tmux.nix", "./tmux-agents.nix", "./pi-kali.nix", "./fish.nix",
             "./starship.nix", "./nvim.nix", "./zsh.nix", "./oil-scripts.nix",
             "./opencode.nix", "./claude.nix", "./engram.nix", "./herdr.nix",
-            "./omniwm.nix", "./gentle-shell.nix",
+            "./omniwm.nix", "./gentle-shell.nix", "./rex.nix",
             "./raycast.nix",
         ])
         self.assertTrue((ROOT / "omniwm.nix").is_file())

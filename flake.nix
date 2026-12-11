@@ -68,7 +68,8 @@
             ./engram.nix  # Engram memory layer for AI agents
             ./herdr.nix  # Herdr agent multiplexer configuration
             ./omniwm.nix  # OmniWM window manager; legacy modules remain available for recovery
-            ./gentle-shell.nix  # Gentle Shell Desktop: Herdr-style keymap
+            ./gentle-shell.nix  # Gentle Shell Desktop: keymap, settings and themes
+            ./rex.nix  # Rex terminal: Herdr-style keybindings
             ./raycast.nix  # Raycast scripts
             {
               # Personal data

@@ -13,12 +13,21 @@
 # split with a terminal (the app picks the direction). Canvas tab moves to o.
 # t toggles the floating terminal (terminal tabs are on shift-c).
 # Format: gentle-shell-gpui docs/integrations.md "Keymap file".
-# The file is copied, not linked, so Settings > Keyboard can still write to it;
-# the repo copy wins on the next switch. "Reload keymap" in the app applies it.
+# Also installed: settings.json (theme Blue Glitch, KodeMono Nerd Font Mono for
+# interface / code / terminal, transparency and blur, blue panel border, vim
+# keys, typing particles off) and the custom themes in gentle-shell/themes
+# (Blue Glitch, Kali Blue, Night City Blue).
+# Files are copied, not linked, so the app (Settings, Keyboard, theme editor)
+# can still write to them; the repo copy wins on the next switch: copy app-side
+# changes back into gentle-shell/ to keep them. "Reload keymap" applies keys.
 {
   home.activation.installGentleShellKeymap = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
     target="$HOME/Library/Application Support/gentle-shell-gpui"
-    $DRY_RUN_CMD ${pkgs.coreutils}/bin/mkdir -p "$target"
+    $DRY_RUN_CMD ${pkgs.coreutils}/bin/mkdir -p "$target/themes"
     $DRY_RUN_CMD ${pkgs.coreutils}/bin/install -m 644 ${./gentle-shell/keymap.json} "$target/keymap.json"
+    $DRY_RUN_CMD ${pkgs.coreutils}/bin/install -m 644 ${./gentle-shell/settings.json} "$target/settings.json"
+    for theme in ${./gentle-shell/themes}/*; do
+      $DRY_RUN_CMD ${pkgs.coreutils}/bin/install -m 644 "$theme" "$target/themes/$(${pkgs.coreutils}/bin/basename "$theme")"
+    done
   '';
 }
