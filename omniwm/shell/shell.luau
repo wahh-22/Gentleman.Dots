@@ -18,6 +18,7 @@ return {
                 "wifi-center",
                 "battery-details-center",
                 "control-center-center",
+                "night-keys-center",
                 "clock-center",
             },
             trailing = {
@@ -27,6 +28,7 @@ return {
                 "wifi",
                 "battery-details",
                 "control-center",
+                "night-keys",
                 "clock",
             },
 
