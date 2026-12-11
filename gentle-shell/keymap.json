@@ -1,0 +1,14 @@
+{
+  "leader": "ctrl-a",
+  "bindings": [
+    { "keys": "leader -", "action": "gentle::SplitDown" },
+    { "keys": "leader shift-x", "action": "gentle::CloseTab" },
+    { "keys": "leader w", "action": "gentle::OpenWorkspaces" },
+    { "keys": "leader alt-k", "action": "gentle::PrevWorkspace" },
+    { "keys": "leader alt-j", "action": "gentle::NextWorkspace" },
+    { "keys": "leader tab", "action": "gentle::FocusNextPane" },
+    { "keys": "leader shift-tab", "action": "gentle::FocusPrevPane" },
+    { "keys": "leader r", "action": "gentle::TogglePaneMode" },
+    { "keys": "leader shift-/", "action": "gentle::OpenPalette" }
+  ]
+}
