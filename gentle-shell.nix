@@ -11,6 +11,7 @@
 # Agent vs terminal: the key alone opens an agent, with shift a terminal:
 # c / shift-c tab. Splits stay on v (right) and - (down); shift-v / _
 # split with a terminal (the app picks the direction). Canvas tab moves to o.
+# t toggles the floating terminal (terminal tabs are on shift-c).
 # Format: gentle-shell-gpui docs/integrations.md "Keymap file".
 # The file is copied, not linked, so Settings > Keyboard can still write to it;
 # the repo copy wins on the next switch. "Reload keymap" in the app applies it.

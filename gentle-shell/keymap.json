@@ -15,6 +15,7 @@
     {"keys": "leader shift-/", "action": "gentle::OpenPalette"},
     {"keys": "leader c", "action": "gentle::NewTab"},
     {"keys": "leader shift-c", "action": "gentle::NewTerminalTab"},
-    {"keys": "leader o", "action": "gentle::NewCanvasTab"}
+    {"keys": "leader o", "action": "gentle::NewCanvasTab"},
+    {"keys": "leader t", "action": "gentle::ToggleFloatingTerminal"}
   ]
 }
