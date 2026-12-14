@@ -63,9 +63,14 @@ class QuotaSummaryTest(unittest.TestCase):
         path = self.cache / f"ai_quota_{provider}.json"
         path.write_text(json.dumps({"fetched_at": fetched_at, "windows": windows}))
 
-    def summarize(self, *args):
+    def fetch_status(self, provider, status, attempted_at=150):
+        path = self.cache / f"ai_quota_{provider}.fetch"
+        path.write_text(json.dumps({"attempted_at": attempted_at, "status": status}))
+
+    def summarize(self, *args, now=200):
         env = {"HOME": str(self.root), "XDG_CACHE_HOME": str(self.root),
-               "FETCH_LOG": str(self.log), "PATH": os.environ.get("PATH", os.defpath)}
+               "FETCH_LOG": str(self.log), "PATH": os.environ.get("PATH", os.defpath),
+               "AI_QUOTA_NOW": str(now)}
         result = subprocess.run(["/bin/bash", str(self.summary), *args], env=env,
                                 text=True, capture_output=True, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -93,7 +98,41 @@ class QuotaSummaryTest(unittest.TestCase):
         self.snapshot("opencode-go", fetched_at=None, five_hour={"used": "8"},
                       monthly={"used": 100, "resets_at": "bad"})
         self.assertEqual(self.summarize("--force"),
-                         "claude five_hour 0 -\nclaude fetched_at 123\nopencode-go monthly 100 -\n")
+                         "claude five_hour 0 -\nclaude fetched_at 123\nopencode-go monthly 100 -\n"
+                         "opencode-go stale old\n")
+
+    def test_old_snapshot_is_stale_with_the_last_fetch_failure(self):
+        self.snapshot("claude", five_hour={"used": 26})
+        self.fetch_status("claude", "auth", attempted_at=1100)
+        self.snapshot("openai", five_hour={"used": 8})
+        self.fetch_status("openai", "network", attempted_at=1100)
+        self.snapshot("opencode-go", five_hour={"used": 30})
+        self.fetch_status("opencode-go", "ok")
+        # 123 + 900 is the last fresh second; one later the data is stale.
+        self.assertEqual(self.summarize(now=1024),
+                         "claude five_hour 26 -\nclaude fetched_at 123\nclaude stale auth\n"
+                         "openai five_hour 8 -\nopenai fetched_at 123\nopenai stale network\n"
+                         "opencode-go five_hour 30 -\nopencode-go fetched_at 123\nopencode-go stale old\n")
+
+    def test_recent_snapshot_is_not_stale_even_after_a_failed_fetch(self):
+        self.snapshot("claude", five_hour={"used": 26})
+        self.fetch_status("claude", "rate_limit")
+        self.assertEqual(self.summarize(now=1023), "claude five_hour 26 -\nclaude fetched_at 123\n")
+
+    def test_unknown_or_unreadable_status_is_reported_as_old(self):
+        self.snapshot("claude", five_hour={"used": 26})
+        (self.cache / "ai_quota_claude.fetch").write_text("not json")
+        self.snapshot("openai", five_hour={"used": 8})
+        self.fetch_status("openai", "bad status; rm")
+        self.snapshot("opencode-go", fetched_at=None, five_hour={"used": 30})
+        self.assertEqual(self.summarize(now=5000),
+                         "claude five_hour 26 -\nclaude fetched_at 123\nclaude stale old\n"
+                         "openai five_hour 8 -\nopenai fetched_at 123\nopenai stale old\n"
+                         "opencode-go five_hour 30 -\nopencode-go stale old\n")
+
+    def test_provider_without_snapshot_reports_nothing(self):
+        self.fetch_status("claude", "no_credentials")
+        self.assertEqual(self.summarize(now=5000), "")
 
 
 class QuotaPublicationTest(unittest.TestCase):
@@ -104,6 +143,7 @@ class QuotaPublicationTest(unittest.TestCase):
         self.assertIn('readings[key .. ".resets"] = reset', init)
         self.assertIn('readings["ai." .. provider .. ".fetched"] = fetched', init)
         self.assertIn('omniwm.dispatch("shell", "set", key, value)', init)
+        self.assertIn('readings["ai." .. provider .. ".stale"] = reason', init)
 
 
 class ActivationTest(unittest.TestCase):

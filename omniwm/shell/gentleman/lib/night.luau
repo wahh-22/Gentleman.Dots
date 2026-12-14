@@ -170,11 +170,37 @@ function M.status(ctx)
     return ui.row(row)
 end
 
+-- login: how to renew the credential the fetch script reads (it never renews it).
 local AI_PROVIDERS = {
-    { id = "claude", label = "CLA", name = "Claude", windows = { "five_hour", "seven_day" } },
-    { id = "openai", label = "GPT", name = "OpenAI Codex", windows = { "five_hour", "seven_day" } },
-    { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "seven_day", "monthly" } },
+    { id = "claude", label = "CLA", name = "Claude", windows = { "five_hour", "seven_day" },
+        login = "Open Claude Code (claude) to renew it" },
+    { id = "openai", label = "GPT", name = "OpenAI Codex", windows = { "five_hour", "seven_day" },
+        login = "Open Codex (codex) to renew it" },
+    { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "seven_day", "monthly" },
+        login = "Run opencode auth login" },
 }
+
+-- Why a provider's snapshot is stale (ai.<id>.stale, set by scripts/ai-quota.sh):
+-- the bar tag, what happened and what to do ("login" uses the provider's hint).
+local AI_STALE = {
+    auth = { tag = "AUTH", what = "Sign-in expired or rejected", fix = "login" },
+    no_credentials = { tag = "LOGIN", what = "No saved sign-in found", fix = "login" },
+    permission = { tag = "DENIED", what = "Access denied by the provider (403)", fix = "Check the account's plan." },
+    rate_limit = { tag = "LIMIT", what = "Rate limited by the provider (429)", fix = "Nothing to do; retries by itself in 15 min." },
+    network = { tag = "NET", what = "Could not reach the provider", fix = "Check the connection; retries every 5 min." },
+    service = { tag = "SERVICE", what = "Provider service error", fix = "Nothing to do; retries every 5 min." },
+    invalid = { tag = "FORMAT", what = "Unexpected usage reply", fix = "The usage API changed; update ai-quota-fetch.sh." },
+    old = { tag = "OLD", what = "Not refreshed recently", fix = "Press Refresh; if it stays, check OmniWM's log." },
+}
+
+local function staleInfo(vars, provider)
+    local reason = vars["ai." .. provider.id .. ".stale"]
+    if reason == nil then
+        return nil
+    end
+    local info = AI_STALE[reason] or AI_STALE.old
+    return { tag = info.tag, what = info.what, fix = if info.fix == "login" then provider.login .. ", then press Refresh." else info.fix }
+end
 
 local AI_WINDOW_LABELS = { five_hour = "5h", seven_day = "Week", monthly = "Month" }
 -- Short window tags shown in the bar next to each percentage.
@@ -229,8 +255,9 @@ function M.usageTint(used: number): string?
     return if used >= 90 then "error" elseif used >= 70 then "warning" else nil
 end
 
-local function quotaWindow(used: number, tag: string)
-    return M.meter(tag, used, quotaTint(used))
+-- Stale readings are drawn muted (no usage tint) so they are not trusted.
+local function quotaWindow(used: number, tag: string, stale: boolean)
+    return M.meter(tag, used, if stale then "mutedForeground" else quotaTint(used))
 end
 
 -- Thin dim-blue vertical rule between providers.
@@ -241,17 +268,23 @@ end
 function M.ai(ctx)
     local row = { gap = 12, align = "center" }
     local vars = ctx.data.vars or {}
+    local anyStale = false
     for _, provider in AI_PROVIDERS do
         local group = { gap = 6, align = "center" }
+        local stale = staleInfo(vars, provider)
         for _, window in provider.windows do
             -- The monthly window is only shown in the detail popout.
             local used = if window == "monthly" then nil else tonumber(vars["ai." .. provider.id .. "." .. window])
             if used ~= nil then
-                group[#group + 1] = quotaWindow(math.clamp(used, 0, 100), AI_BAR_LABELS[window])
+                group[#group + 1] = quotaWindow(math.clamp(used, 0, 100), AI_BAR_LABELS[window], stale ~= nil)
             end
         end
         if #group > 0 then
             table.insert(group, 1, providerIcon(provider.id, 16))
+            if stale then
+                anyStale = true
+                group[#group + 1] = M.text("!" .. stale.tag, "warning", 9, "bold")
+            end
             if #row > 0 then
                 row[#row + 1] = providerDivider()
             end
@@ -262,7 +295,8 @@ function M.ai(ctx)
         return ui.box{ w = 0, h = 0 }
     end
     row.hover = "accent/0.12"
-    row.help = "AI quota used — click for details, right-click to refresh"
+    row.help = if anyStale then "AI quota — some readings are stale (!); click to see why, right-click to refresh"
+        else "AI quota used — click for details, right-click to refresh"
     row.onClick = ui.popout
     row.onRightClick = refreshAIQuota
     return ui.row(row)
@@ -289,6 +323,7 @@ function M.aiPopout(ctx)
     local now = ctx.data.seconds
     for _, provider in AI_PROVIDERS do
         local prefix = "ai." .. provider.id
+        local stale = staleInfo(vars, provider)
         local details = { w = width }
         local tightest: number? = nil
         local tightestLabel = ""
@@ -307,7 +342,8 @@ function M.aiPopout(ctx)
                     look.text{ text = label, size = 13, color = "tertiaryAccent", grow = 1 },
                     ui.column{ gap = 2, center = false,
                         ui.row{ gap = 8,
-                            M.text(string.format("%d%% used", usedPct), quotaTint(usedPct) or "foreground", 13),
+                            M.text(string.format("%d%% used", usedPct),
+                                if stale then "mutedForeground" else quotaTint(usedPct) or "foreground", 13),
                             look.text{ text = string.format("%d%% remaining", remaining), size = 11, color = "mutedForeground" } },
                         look.text{ text = quotaReset(now, tonumber(vars[key .. ".resets"])), size = 11, color = "mutedForeground" } } }
             end
@@ -316,10 +352,17 @@ function M.aiPopout(ctx)
             local fetched = tonumber(vars[prefix .. ".fetched"])
             local updated = if fetched then string.format("updated %d min ago", math.max(0, math.floor((now - fetched) / 60)))
                 else "update time unavailable"
+            if stale then
+                -- Say what failed and what to do before the old numbers.
+                table.insert(details, 1, ui.column{ w = width - 24, gap = 2, center = false,
+                    M.text("STALE · " .. stale.what, "warning", 11, "bold"),
+                    look.text{ text = stale.fix, size = 11, color = "warning" } })
+            end
             panel[#panel + 1] = ui.column{ gap = 4, center = false,
-                look.group{ w = width, fill = "accent/0.08",
+                look.group{ w = width, fill = if stale then "warning/0.10" else "accent/0.08",
                     ui.row{ w = width - 24, gap = 16,
-                        M.text(string.format("%d%%", tightest), quotaTint(tightest) or "accent", 28, "medium"),
+                        M.text(string.format("%d%%", tightest),
+                            if stale then "mutedForeground" else quotaTint(tightest) or "accent", 28, "medium"),
                         ui.column{ gap = 2, center = false,
                             ui.row{ gap = 6, align = "center", providerIcon(provider.id, 16),
                                 look.text{ text = provider.name, size = 14, weight = "semibold" } },

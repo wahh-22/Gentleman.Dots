@@ -2,12 +2,20 @@
 
 # Emit "provider window used reset_epoch" and "provider fetched_at epoch".
 # Use - for an unknown reset; keep summarizing snapshots even if a fetch fails.
+# A snapshot older than STALE_AFTER also emits "provider stale reason": the
+# last fetch failure (auth, network, ...) or "old" when no failure explains it.
 export PATH="$PATH:/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/state/nix/profiles/home-manager/home-path/bin:$HOME/.nix-profile/bin"
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)" || exit 1
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/omniwm"
 JQ_BIN="$(command -v jq)" || { printf 'AI quota: jq not found\n' >&2; exit 1; }
 PROVIDERS=(claude openai opencode-go)
+# Three missed five-minute polls before the bar stops trusting a snapshot.
+STALE_AFTER=900
+NOW="${AI_QUOTA_NOW:-$(date +%s)}"
+case "$NOW" in
+  ''|*[!0-9]*) NOW="$(date +%s)" ;;
+esac
 
 # Providers have separate locks and timeouts; run them concurrently so a slow
 # provider doesn't serialize the other requests. Keep stdout for the summary.
@@ -39,5 +47,18 @@ for provider in "${PROVIDERS[@]}"; do
     fi
   else
     printf 'AI quota: could not read %s snapshot\n' "$provider" >&2
+  fi
+
+  status="$("$JQ_BIN" -r '.status // empty' "$CACHE_DIR/ai_quota_${provider}.fetch" 2>/dev/null)"
+  case "$status" in
+    auth|permission|rate_limit|network|service|invalid|no_credentials) ;;
+    *) status=old ;;
+  esac
+  fetched="$("$JQ_BIN" -r '.fetched_at | numbers | select(. >= 0 and . == floor)' "$snapshot" 2>/dev/null)"
+  case "$fetched" in
+    ''|*[!0-9]*) fetched=-1 ;;
+  esac
+  if [ "$fetched" -lt 0 ] || [ $((NOW - fetched)) -gt "$STALE_AFTER" ]; then
+    printf '%s stale %s\n' "$provider" "$status"
   fi
 done

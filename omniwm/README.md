@@ -12,6 +12,21 @@ Left-click the readout to open **AI Quota**. Each provider highlights its highes
 
 OmniWM polls shortly after startup and every five minutes. The scripts use the credentials already stored by the provider CLIs; they don't renew tokens. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
 
+A snapshot older than 15 minutes (or without a fetch time) is **stale**: its meters turn grey and a yellow tag says why, using the last fetch result:
+
+| Tag | Meaning | What to do |
+|-----|---------|------------|
+| `!AUTH` | Sign-in expired or rejected | Open the provider CLI (`claude`, `codex`, or `opencode auth login`), then Refresh |
+| `!LOGIN` | No saved sign-in found | Sign in with the provider CLI, then Refresh |
+| `!DENIED` | Access denied (403) | Check the account's plan |
+| `!LIMIT` | Rate limited (429) | Nothing; retries in 15 minutes |
+| `!NET` | Provider unreachable | Check the connection; retries every 5 minutes |
+| `!SERVICE` | Provider service error | Nothing; retries every 5 minutes |
+| `!FORMAT` | Unexpected usage reply | Update `scripts/ai-quota-fetch.sh` |
+| `!OLD` | No recent fetch, no failure recorded | Press Refresh; if it stays, check OmniWM's log |
+
+The popout repeats the reason and the fix at the top of that provider's card.
+
 ## Installation and local edits
 
 Home Manager copies this tree into `~/.config/omniwm/` on every switch. The managed files stay writable, but local edits to them are overwritten at the next switch. Copy app changes back here first, for example from the repository root:

@@ -44,6 +44,12 @@ local function refreshAIQuota(force: boolean)
                 continue
             end
 
+            local provider, reason = string.match(line, "^([a-z%-]+) stale ([a-z_]+)$")
+            if provider and reason then
+                readings["ai." .. provider .. ".stale"] = reason
+                continue
+            end
+
             local provider, window, used, reset = string.match(line, "^([a-z%-]+) ([a-z_]+) (%d+) (%S+)$")
             local percent = tonumber(used)
             if provider and window and used and percent and percent <= 100 then
