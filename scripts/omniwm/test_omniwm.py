@@ -295,6 +295,25 @@ esac''')
         }))
         self.assert_fetch(["curl opencode-go"], provider="opencode-go", first=401, auth_failure=True)
 
+    def test_non_claude_reclaims_lock_at_90_seconds(self):
+        self.stub("stat", f"printf '%s\\n' '{self.NOW + 2 - 90}'")
+        for provider, auth_var, credentials in (
+            ("openai", "AI_QUOTA_CODEX_AUTH",
+             {"tokens": {"access_token": "fixture-codex", "account_id": "fixture-account"}}),
+            ("opencode-go", "AI_QUOTA_OPENCODE_AUTH",
+             {"opencode-go": {"type": "api", "key": "fixture-opencode"}}),
+        ):
+            with self.subTest(provider=provider):
+                (self.state / "events").write_bytes(b"")
+                (self.state / "requested").unlink(missing_ok=True)
+                Path(self.env[auth_var]).write_text(json.dumps(credentials))
+                lock = self.cache / f"ai_quota_{provider}.lock"
+                lock.mkdir()
+                self.assert_fetch(
+                    [f"curl {provider}"], provider=provider, first=401, auth_failure=True,
+                )
+                self.assertFalse(lock.exists())
+
     def test_real_gnu_stat_keeps_lock_at_120_seconds(self):
         stat = shutil.which("gstat") or shutil.which("stat")
         if not stat or "GNU coreutils" not in subprocess.run(

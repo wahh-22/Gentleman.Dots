@@ -91,7 +91,7 @@ fetch_due() {
 }
 
 acquire_lock() {
-  local age modified current
+  local age modified current stale_after
   if mkdir "$LOCK_DIR" 2>/dev/null; then
     return 0
   fi
@@ -103,10 +103,13 @@ acquire_lock() {
   fi
   current="$(date +%s)" || return 1
   [[ "$current" =~ ^[0-9]+$ ]] || return 1
-  # A crashed fetch must not block forever. A live Claude fetch can take ~70s
-  # (request, Claude Code renewal, retry), so only older locks are stale.
+  # A crashed fetch must not block forever. Other providers make one request
+  # (~25s); a live Claude fetch can take ~70s (request, Claude Code renewal,
+  # retry), so its locks are only stale after 120s.
+  stale_after=60
+  [ "$PROVIDER" = claude ] && stale_after=120
   age=$((10#$current - 10#$modified))
-  if [ "$age" -gt 120 ]; then
+  if [ "$age" -gt "$stale_after" ]; then
     rmdir "$LOCK_DIR" 2>/dev/null
     mkdir "$LOCK_DIR" 2>/dev/null && return 0
   fi
