@@ -314,6 +314,22 @@ esac''')
                 )
                 self.assertFalse(lock.exists())
 
+    def test_claude_lock_retained_at_70_and_reclaimed_at_121_seconds(self):
+        lock = self.cache / "ai_quota_claude.lock"
+        lock.mkdir()
+        self.stub("stat", f"printf '%s\\n' '{self.NOW + 2 - 70}'")
+        result = subprocess.run(
+            ["/bin/bash", str(self.script), "claude"],
+            env=self.env, capture_output=True, timeout=5,
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
+        self.assertTrue(lock.is_dir())
+        self.assertEqual((self.state / "events").read_bytes(), b"")
+
+        self.stub("stat", f"printf '%s\\n' '{self.NOW + 2 - 121}'")
+        self.assert_fetch(["security", "curl initial"])
+        self.assertFalse(lock.exists())
+
     def test_real_gnu_stat_keeps_lock_at_120_seconds(self):
         stat = shutil.which("gstat") or shutil.which("stat")
         if not stat or "GNU coreutils" not in subprocess.run(
