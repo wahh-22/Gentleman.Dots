@@ -173,9 +173,9 @@ end
 -- login: how to renew the credential the fetch script reads (it never renews it).
 local AI_PROVIDERS = {
     { id = "claude", label = "CLA", name = "Claude", windows = { "five_hour", "seven_day" },
-        login = "Open Claude Code (claude) to renew it" },
+        login = "Run claude to renew it" },
     { id = "openai", label = "GPT", name = "OpenAI Codex", windows = { "five_hour", "seven_day" },
-        login = "Open Codex (codex) to renew it" },
+        login = "Run codex to renew it" },
     { id = "opencode-go", label = "OC", name = "OpenCode Go", windows = { "five_hour", "seven_day", "monthly" },
         login = "Run opencode auth login" },
 }
@@ -199,7 +199,7 @@ local function staleInfo(vars, provider)
         return nil
     end
     local info = AI_STALE[reason] or AI_STALE.old
-    return { tag = info.tag, what = info.what, fix = if info.fix == "login" then provider.login .. ", then press Refresh." else info.fix }
+    return { tag = info.tag, what = info.what, fix = if info.fix == "login" then provider.login .. ", then Refresh." else info.fix }
 end
 
 local AI_WINDOW_LABELS = { five_hour = "5h", seven_day = "Week", monthly = "Month" }

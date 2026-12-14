@@ -506,6 +506,11 @@ class QuotaPublicationTest(unittest.TestCase):
         self.assertIn('readings["ai." .. provider .. ".fetched"] = fetched', init)
         self.assertIn('omniwm.dispatch("shell", "set", key, value)', init)
         self.assertIn('readings["ai." .. provider .. ".stale"] = reason', init)
+        # After a config reload the shell keeps old vars; the first refresh must
+        # unset every known quota key it does not publish again.
+        self.assertIn('for _, provider in { "claude", "openai", "opencode-go" } do', init)
+        for suffix in ('".fetched"', '".stale"', '"." .. window', '"." .. window .. ".resets"'):
+            self.assertIn(f'published["ai." .. provider .. {suffix}] = ""', init)
 
 
 class ActivationTest(unittest.TestCase):

@@ -17,6 +17,17 @@ omniwm.command("open-notification-center", function()
 end, { fromWidgets = true }) -- exported so the bar clock widget can invoke it
 
 local published: { [string]: string } = {}
+-- Shell vars survive a config reload, so start by treating every known quota
+-- key as published: the first refresh unsets any it does not set again (for
+-- example a stale marker left by the previous config).
+for _, provider in { "claude", "openai", "opencode-go" } do
+    published["ai." .. provider .. ".fetched"] = ""
+    published["ai." .. provider .. ".stale"] = ""
+    for _, window in { "five_hour", "seven_day", "monthly" } do
+        published["ai." .. provider .. "." .. window] = ""
+        published["ai." .. provider .. "." .. window .. ".resets"] = ""
+    end
+end
 
 local function refreshAIQuota(force: boolean)
     -- Luau's sandbox does not expose os.getenv. Resolve HOME inside the shell,
