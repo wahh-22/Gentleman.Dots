@@ -91,18 +91,38 @@ fetch_due() {
 }
 
 acquire_lock() {
-  local age
+  local age modified current
   if mkdir "$LOCK_DIR" 2>/dev/null; then
     return 0
   fi
+  # GNU stat's -f prints filesystem metadata. Only use a successful, numeric
+  # result from either variant; an unreadable age means the lock is held.
+  if ! modified="$(stat -c '%Y' "$LOCK_DIR" 2>/dev/null)" || ! [[ "$modified" =~ ^[0-9]+$ ]]; then
+    modified="$(stat -f '%m' "$LOCK_DIR" 2>/dev/null)" || return 1
+    [[ "$modified" =~ ^[0-9]+$ ]] || return 1
+  fi
+  current="$(date +%s)" || return 1
+  [[ "$current" =~ ^[0-9]+$ ]] || return 1
   # A crashed fetch must not block forever. A live Claude fetch can take ~70s
   # (request, Claude Code renewal, retry), so only older locks are stale.
-  age=$(($(date +%s) - $(stat -f '%m' "$LOCK_DIR" 2>/dev/null || stat -c '%Y' "$LOCK_DIR" 2>/dev/null || date +%s)))
+  age=$((10#$current - 10#$modified))
   if [ "$age" -gt 120 ]; then
     rmdir "$LOCK_DIR" 2>/dev/null
     mkdir "$LOCK_DIR" 2>/dev/null && return 0
   fi
   return 1
+}
+
+# Call with only a function name and non-secret arguments; the function may
+# then read or expand secrets without leaking them into bash -x output.
+without_xtrace() {
+  local traced=0 result=0
+  case "$-" in
+    *x*) traced=1; set +x ;;
+  esac
+  "$@" || result=$?
+  [ "$traced" -eq 0 ] || set -x
+  return "$result"
 }
 
 # Credential values are printable ASCII without quotes or backslashes, so they
@@ -121,7 +141,7 @@ URL=""
 EXTRA_HEADER=""
 
 load_credentials() {
-  local raw expires
+  local raw expires check_at="$1"
 
   case "$PROVIDER" in
     openai)
@@ -142,8 +162,12 @@ load_credentials() {
       [ -n "$raw" ] || return 1
       TOKEN="$(printf '%s' "$raw" | "$JQ_BIN" -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)"
       expires="$(printf '%s' "$raw" | "$JQ_BIN" -r '.claudeAiOauth.expiresAt // empty | if type == "number" then floor else empty end' 2>/dev/null)"
-      # Never send a token that was already expired when this fetch started.
-      if [ -n "$TOKEN" ] && [ -n "$expires" ] && [ "$expires" -le $((NOW * 1000)) ]; then
+      # A retry uses the actual current time, not the fetch's timestamp.
+      if [ "$check_at" = fresh ]; then
+        check_at="$(date +%s)" || return 1
+        [[ "$check_at" =~ ^[0-9]+$ ]] || return 1
+      fi
+      if [ -n "$TOKEN" ] && [ -n "$expires" ] && [ "$expires" -le $((10#$check_at * 1000)) ]; then
         TOKEN=""
         return 2
       fi
@@ -173,16 +197,16 @@ ask_claude_to_renew() (
     kill -0 "$pid" || break
     sleep 1
   done
-  if kill -0 "$pid"; then
-    kill -KILL -- "-$pid"
-  fi
+  # The group can outlive its leader. Also target the PID in case the CLI
+  # isn't in that group; children that detached from it are out of scope.
+  kill -KILL -- "-$pid" "$pid" || true
   wait "$pid" || true
 ) >/dev/null 2>&1
 
 reload_claude_credentials() {
   # Even if the CLI exits unsuccessfully, re-read the credentials it owns.
   ask_claude_to_renew
-  if ! load_credentials; then
+  if ! without_xtrace load_credentials fresh; then
     record_status auth
     exit 1
   fi
@@ -253,14 +277,18 @@ http_status_name() {
   esac
 }
 
+curl_config() {
+  printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
+  if [ -n "$EXTRA_HEADER" ]; then
+    printf 'header = "%s"\n' "$EXTRA_HEADER"
+  fi
+}
+
 fetch_usage() {
   # Secrets go through curl's stdin config, never through process arguments.
   # --disable (must be first) ignores ~/.curlrc so no trace or retry can apply.
   if ! HTTP_CODE="$(
-    {
-      printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
-      [ -n "$EXTRA_HEADER" ] && printf 'header = "%s"\n' "$EXTRA_HEADER"
-    } | "$CURL_BIN" --disable --config - --silent --retry 0 --proto '=https' --max-redirs 0 \
+    without_xtrace curl_config | "$CURL_BIN" --disable --config - --silent --retry 0 --proto '=https' --max-redirs 0 \
         --connect-timeout 10 --max-time 25 --max-filesize 262144 \
         --header 'Accept: application/json' --header 'User-Agent: QuotaShell/0.1' \
         --header 'Cache-Control: no-store' \
@@ -282,7 +310,7 @@ fi
 trap 'rm -f "$BODY_FILE"; rmdir "$LOCK_DIR" 2>/dev/null' EXIT
 
 CLAUDE_RENEWAL_ATTEMPTED=0
-load_credentials
+without_xtrace load_credentials "$NOW"
 case "$?" in
   0) ;;
   2)

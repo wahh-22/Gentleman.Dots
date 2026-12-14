@@ -71,6 +71,7 @@ class QuotaFetchTest(unittest.TestCase):
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "STUB_STATE": str(self.state),
         }
+        self.stub("date", f"printf '%s\\n' '{self.NOW + 2}'")
         self.stub("security", r'''[ "$*" = 'find-generic-password -s Claude Code-credentials -w' ] || exit 91
 printf 'security\n' >> "$STUB_STATE/events"
 if [ -e "$STUB_STATE/renewed" ]; then
@@ -85,7 +86,16 @@ printf 'claude\n' >> "$STUB_STATE/events"
 printf 'mock CLI stdout\n'
 printf 'mock CLI stderr\n' >&2
 if [ "$STUB_CLAUDE" = hang ]; then exec /bin/sleep 120; fi
+if [ "$STUB_CLAUDE" = exit-with-child ]; then
+  /bin/sleep 10 &
+  printf '%s\n' "$!" > "$STUB_STATE/claude-child"
+  exit 1
+fi
 if [ "$STUB_CLAUDE" = renew ]; then touch "$STUB_STATE/renewed"; fi''')
+        lookup = subprocess.run(["/bin/bash", "-c", "command -v claude"], env=self.env,
+                                text=True, capture_output=True, check=False)
+        self.assertEqual((lookup.returncode, lookup.stdout, lookup.stderr),
+                         (0, f"{self.bin / 'claude'}\n", ""))
         self.stub("curl", r'''[ "$1 $2 $3" = '--disable --config -' ] || exit 91
 case "$*" in *fixture-*) exit 92 ;; esac
 output=
@@ -171,6 +181,104 @@ printf '%s' "$code"''')
     def test_claude_renewal_is_bounded_when_cli_hangs(self):
         self.assert_fetch(["security", "claude", "security"], expired=True,
                           claude="hang", auth_failure=True)
+
+    def test_claude_renewal_cleans_up_a_child_left_in_its_process_group(self):
+        self.assert_fetch(["security", "claude", "security"], expired=True,
+                          claude="exit-with-child", auth_failure=True)
+        pid = int((self.state / "claude-child").read_text())
+        child = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], env=self.env,
+                               text=True, capture_output=True, check=False)
+        self.assertTrue(child.returncode == 1 or child.stdout.lstrip().startswith("Z"),
+                        "Claude left a running child in its process group")
+
+    def test_retry_skips_token_that_expired_during_renewal(self):
+        self.stub("date", r'''
+if [ -e "$STUB_STATE/late" ]; then printf '1700000002\n'
+else printf '1700000000\n'; fi''')
+        self.stub("claude", r'''
+printf 'claude\n' >> "$STUB_STATE/events"
+touch "$STUB_STATE/late"
+exit 1''')
+        snapshot = self.cache / "ai_quota_claude.json"
+        snapshot.write_bytes(self.OLD_SNAPSHOT.encode())
+        env = dict(self.env, STUB_EXPIRES=str((self.NOW + 1) * 1000),
+                   STUB_FIRST_CODE="401", STUB_SECOND_CODE="401")
+        env.pop("AI_QUOTA_NOW")
+        result = subprocess.run(
+            ["/bin/bash", str(self.script), "claude"], env=env,
+            capture_output=True, timeout=30,
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", b""))
+        self.assertEqual((self.state / "events").read_text().splitlines(),
+                         ["security", "curl initial", "claude", "security"])
+        self.assertEqual(snapshot.read_bytes(), self.OLD_SNAPSHOT.encode())
+        self.assertEqual(json.loads((self.cache / "ai_quota_claude.fetch").read_text())
+                         ["status"], "auth")
+
+    def test_shell_trace_does_not_emit_replacement_bearer(self):
+        result = subprocess.run(
+            ["/bin/bash", "-x", str(self.script), "claude"],
+            env=dict(self.env, STUB_EXPIRES=str((self.NOW + 60) * 1000),
+                     STUB_CLAUDE="renew", STUB_FIRST_CODE="401",
+                     STUB_SECOND_CODE="401"),
+            capture_output=True, timeout=30,
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("curl renewed", (self.state / "events").read_text().splitlines())
+        self.assertFalse(b"fixture-renewed" in result.stderr,
+                         "shell trace emitted the replacement bearer")
+
+    def test_shell_trace_omits_initial_bearer_but_resumes_after_curl(self):
+        result = subprocess.run(
+            ["/bin/bash", "-x", str(self.script), "claude"],
+            env=dict(self.env, STUB_EXPIRES=str((self.NOW + 60) * 1000),
+                     STUB_FIRST_CODE="200"), capture_output=True, timeout=30,
+        )
+        self.assertEqual((result.returncode, result.stdout), (0, b""))
+        self.assertEqual((self.state / "events").read_text().splitlines(), ["security", "curl initial"])
+        self.assertFalse(b"fixture-initial" in result.stderr, "shell trace emitted the initial bearer")
+        self.assertIn(b"+ record_status ok\n", result.stderr)
+
+    def test_stale_lock_uses_gnu_stat_without_parsing_filesystem_info(self):
+        lock = self.cache / "ai_quota_claude.lock"
+        lock.mkdir()
+        self.stub("stat", r'''
+case "$1 $2" in
+  '-c %Y') printf '1699999880\n' ;;
+  '-f %m') printf '  File: "%s"\n    ID: 123\n' "$3"; exit 1 ;;
+  *) exit 91 ;;
+esac''')
+        self.assert_fetch(["security", "curl initial"])
+        self.assertFalse(lock.exists())
+
+    def test_stale_lock_falls_back_to_bsd_stat_when_gnu_output_is_multiline(self):
+        lock = self.cache / "ai_quota_claude.lock"
+        lock.mkdir()
+        self.stub("stat", r'''
+case "$1 $2" in
+  '-c %Y') printf '1699999880\n123\n' ;;
+  '-f %m') printf '1699999880\n' ;;
+  *) exit 91 ;;
+esac''')
+        self.assert_fetch(["security", "curl initial"])
+        self.assertFalse(lock.exists())
+
+    def test_lock_with_unparseable_age_is_not_removed(self):
+        lock = self.cache / "ai_quota_claude.lock"
+        lock.mkdir()
+        snapshot = self.cache / "ai_quota_claude.json"
+        snapshot.write_text(self.OLD_SNAPSHOT)
+        status = self.cache / "ai_quota_claude.fetch"
+        old_status = '{"attempted_at":1600000000,"status":"ok"}\n'
+        status.write_text(old_status)
+        self.stub("stat", r'''printf 'File: "%s"\n1699999880\n' "$3"''')
+        result = subprocess.run(["/bin/bash", str(self.script), "claude"], env=self.env,
+                                capture_output=True, timeout=30)
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
+        self.assertEqual((self.state / "events").read_text(), "")
+        self.assertTrue(lock.is_dir())
+        self.assertEqual(snapshot.read_text(), self.OLD_SNAPSHOT)
+        self.assertEqual(status.read_text(), old_status)
 
     def test_valid_claude_token_skips_renewal(self):
         self.assert_fetch(["security", "curl initial"])
