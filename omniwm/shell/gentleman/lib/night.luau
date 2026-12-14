@@ -352,23 +352,25 @@ function M.aiPopout(ctx)
             local fetched = tonumber(vars[prefix .. ".fetched"])
             local updated = if fetched then string.format("updated %d min ago", math.max(0, math.floor((now - fetched) / 60)))
                 else "update time unavailable"
+            local card = { gap = 4, center = false }
             if stale then
-                -- Say what failed and what to do before the old numbers.
-                table.insert(details, 1, ui.column{ w = width - 24, gap = 2, center = false,
-                    M.text("STALE · " .. stale.what, "warning", 11, "bold"),
-                    look.text{ text = stale.fix, size = 11, color = "warning" } })
+                -- Say what failed and what to do above the old numbers.
+                card[#card + 1] = look.group{ w = width, fill = "warning/0.10",
+                    ui.column{ w = width - 24, gap = 2, center = false,
+                        M.text("STALE · " .. stale.what, "warning", 11, "bold"),
+                        look.text{ text = stale.fix, size = 11, color = "warning" } } }
             end
-            panel[#panel + 1] = ui.column{ gap = 4, center = false,
-                look.group{ w = width, fill = if stale then "warning/0.10" else "accent/0.08",
-                    ui.row{ w = width - 24, gap = 16,
-                        M.text(string.format("%d%%", tightest),
-                            if stale then "mutedForeground" else quotaTint(tightest) or "accent", 28, "medium"),
-                        ui.column{ gap = 2, center = false,
-                            ui.row{ gap = 6, align = "center", providerIcon(provider.id, 16),
-                                look.text{ text = provider.name, size = 14, weight = "semibold" } },
-                            look.text{ text = tightestLabel .. " used", size = 12, color = "tertiaryAccent" },
-                            look.text{ text = updated, size = 11, color = "mutedForeground" } } } },
-                look.group(details) }
+            card[#card + 1] = look.group{ w = width, fill = "accent/0.08",
+                ui.row{ w = width - 24, gap = 16,
+                    M.text(string.format("%d%%", tightest),
+                        if stale then "mutedForeground" else quotaTint(tightest) or "accent", 28, "medium"),
+                    ui.column{ gap = 2, center = false,
+                        ui.row{ gap = 6, align = "center", providerIcon(provider.id, 16),
+                            look.text{ text = provider.name, size = 14, weight = "semibold" } },
+                        look.text{ text = tightestLabel .. " used", size = 12, color = "tertiaryAccent" },
+                        look.text{ text = updated, size = 11, color = "mutedForeground" } } } }
+            card[#card + 1] = look.group(details)
+            panel[#panel + 1] = ui.column(card)
         end
     end
     if #panel == 1 then

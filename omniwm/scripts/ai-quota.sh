@@ -16,6 +16,8 @@ NOW="${AI_QUOTA_NOW:-$(date +%s)}"
 case "$NOW" in
   ''|*[!0-9]*) NOW="$(date +%s)" ;;
 esac
+# Leading zeros must not turn the clock into an octal number.
+NOW=$((10#$NOW))
 
 # Providers have separate locks and timeouts; run them concurrently so a slow
 # provider doesn't serialize the other requests. Keep stdout for the summary.
@@ -34,31 +36,33 @@ for provider in "${PROVIDERS[@]}"; do
   # Windows each provider reports: OpenCode Go has a weekly limit as well.
   windows='["five_hour","seven_day"]'
   [ "$provider" = opencode-go ] && windows='["five_hour","seven_day","monthly"]'
-  if summary="$("$JQ_BIN" -r --arg provider "$provider" --argjson windows "$windows" '
+  # Only a fully valid status file names the reason; anything else is "old".
+  if ! status="$("$JQ_BIN" -r 'if type == "object" then .status // empty else empty end' \
+      "$CACHE_DIR/ai_quota_${provider}.fetch" 2>/dev/null)"; then
+    status=old
+  fi
+  case "$status" in
+    auth|permission|rate_limit|network|service|invalid|no_credentials) ;;
+    *) status=old ;;
+  esac
+  # One read of the snapshot: the stale verdict must describe the readings shown,
+  # even if a concurrent fetch replaces the file meanwhile.
+  if summary="$("$JQ_BIN" -r --arg provider "$provider" --argjson windows "$windows" \
+      --argjson now "$NOW" --argjson after "$STALE_AFTER" --arg status "$status" '
     def epoch: numbers | select(. >= 0 and . == floor);
     ($windows[] as $window
      | .windows[$window] as $quota
      | $quota.used | numbers | select(. >= 0 and . <= 100) | floor
      | "\($provider) \($window) \(.) \(($quota.resets_at | epoch) // "-")"),
-    (.fetched_at | epoch | "\($provider) fetched_at \(.)")
+    (.fetched_at | epoch | "\($provider) fetched_at \(.)"),
+    (([.fetched_at | epoch] | first) as $fetched
+     | select($fetched == null or $now - $fetched > $after)
+     | "\($provider) stale \($status)")
   ' "$snapshot" 2>/dev/null)"; then
     if [ -n "$summary" ]; then
       printf '%s\n' "$summary"
     fi
   else
     printf 'AI quota: could not read %s snapshot\n' "$provider" >&2
-  fi
-
-  status="$("$JQ_BIN" -r '.status // empty' "$CACHE_DIR/ai_quota_${provider}.fetch" 2>/dev/null)"
-  case "$status" in
-    auth|permission|rate_limit|network|service|invalid|no_credentials) ;;
-    *) status=old ;;
-  esac
-  fetched="$("$JQ_BIN" -r '.fetched_at | numbers | select(. >= 0 and . == floor)' "$snapshot" 2>/dev/null)"
-  case "$fetched" in
-    ''|*[!0-9]*) fetched=-1 ;;
-  esac
-  if [ "$fetched" -lt 0 ] || [ $((NOW - fetched)) -gt "$STALE_AFTER" ]; then
-    printf '%s stale %s\n' "$provider" "$status"
   fi
 done

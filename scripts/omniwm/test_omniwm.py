@@ -130,6 +130,59 @@ class QuotaSummaryTest(unittest.TestCase):
                          "openai five_hour 8 -\nopenai fetched_at 123\nopenai stale old\n"
                          "opencode-go five_hour 30 -\nopencode-go stale old\n")
 
+    def test_malformed_fetch_status_does_not_supply_a_reason(self):
+        self.snapshot("claude", five_hour={"used": 96})
+        (self.cache / "ai_quota_claude.fetch").write_text('{"status":"auth"}\n{')
+        self.assertEqual(self.summarize(now=1024),
+                         "claude five_hour 96 -\nclaude fetched_at 123\nclaude stale old\n")
+
+    def test_zero_padded_clock_is_decimal(self):
+        self.snapshot("claude", five_hour={"used": 96})
+        self.fetch_status("claude", "auth")
+        for now in ("00001024", "00001028"):
+            with self.subTest(now=now):
+                self.log.write_text("")
+                self.assertEqual(self.summarize(now=now),
+                                 "claude five_hour 96 -\nclaude fetched_at 123\nclaude stale auth\n")
+
+    def test_staleness_describes_the_snapshot_that_was_displayed(self):
+        self.snapshot("claude", five_hour={"used": 96})
+        snapshot = self.cache / "ai_quota_claude.json"
+        replacement = self.cache / "next.json"
+        replacement.write_text('{"fetched_at":1024,"windows":{"five_hour":{"used":1}}}')
+        real_jq = shutil.which("jq")
+        self.assertIsNotNone(real_jq)
+        # This jq replaces the snapshot right after reading it, like a concurrent fetch.
+        wrapper = self.root / "jq"
+        wrapper.write_text(
+            '#!/bin/bash\n'
+            '"$REAL_JQ" "$@" || exit "$?"\n'
+            'for arg in "$@"; do\n'
+            '  if [ "$arg" = "$LIVE_SNAPSHOT" ] && [ -f "$NEXT_SNAPSHOT" ]; then\n'
+            '    /bin/mv -f "$NEXT_SNAPSHOT" "$LIVE_SNAPSHOT"\n'
+            '    break\n'
+            '  fi\n'
+            'done\n'
+        )
+        wrapper.chmod(0o755)
+        result = subprocess.run(
+            ["/bin/bash", str(self.summary)],
+            env={
+                "HOME": str(self.root), "XDG_CACHE_HOME": str(self.root),
+                "FETCH_LOG": str(self.log), "AI_QUOTA_NOW": "1024",
+                "PATH": str(self.root) + os.pathsep + os.environ.get("PATH", os.defpath),
+                "REAL_JQ": real_jq, "LIVE_SNAPSHOT": str(snapshot),
+                "NEXT_SNAPSHOT": str(replacement),
+            },
+            text=True, capture_output=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(replacement.exists(), "snapshot replacement did not run")
+        self.assertIn(result.stdout, {
+            "claude five_hour 96 -\nclaude fetched_at 123\nclaude stale old\n",
+            "claude five_hour 1 -\nclaude fetched_at 1024\n",
+        })
+
     def test_provider_without_snapshot_reports_nothing(self):
         self.fetch_status("claude", "no_credentials")
         self.assertEqual(self.summarize(now=5000), "")
