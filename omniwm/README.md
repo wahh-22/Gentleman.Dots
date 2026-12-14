@@ -10,7 +10,7 @@ The Mac bar shows quotas next to the workspaces on the left; the Samsung bar sho
 
 Left-click the readout to open **AI Quota**. Each provider highlights its highest used percentage, with used and remaining percentages, time until reset (when known), and the age of the last snapshot. Right-click the bar or choose **Refresh** in the popout to request a refresh; provider fetch cooldowns still apply.
 
-OmniWM polls shortly after startup and every five minutes. The scripts use the credentials already stored by the provider CLIs; they don't renew tokens. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
+OmniWM polls shortly after startup and every five minutes. The scripts use credentials already stored by the provider CLIs and never renew tokens themselves. If Claude's access token is expired or the usage endpoint returns HTTP 401, OmniWM runs `claude auth status --json` once to give Claude Code a chance to renew its own credentials. It then re-reads them and tries the usage request if it has a usable token. Snapshots live in `${XDG_CACHE_HOME:-$HOME/.cache}/omniwm`. Failed fetches keep the last successful snapshot, and providers with no data are hidden.
 
 A snapshot older than 15 minutes (or without a fetch time) is **stale**: its meters turn grey and a yellow tag says why, using the last fetch result:
 

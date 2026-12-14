@@ -4,17 +4,17 @@
 #
 # Usage: ai-quota-fetch.sh <openai|claude|opencode-go> [--force]
 #
-# One GET per provider usage endpoint with the credential its own CLI already
-# stores locally. No redirects, no retries, no token renewal. A successful read
-# replaces the normalized snapshot; any failure keeps the previous snapshot (and
-# its original age) and only records the failure reason in the status file.
+# Read provider usage with the credential its own CLI stores locally. No
+# redirects. On Claude expiry or HTTP 401, give Claude Code one chance to renew
+# its own credentials before continuing. A successful read replaces the normalized
+# snapshot; a failure keeps the previous snapshot and only records the reason.
 #
 #   snapshot: $CACHE_DIR/ai_quota_<provider>.json
 #     {"fetched_at":N,"windows":{"five_hour":{"used":P,"resets_at":E},"seven_day":{...},"monthly":{...}}}
 #   status:   $CACHE_DIR/ai_quota_<provider>.fetch
 #     {"attempted_at":N,"status":"ok|auth|permission|rate_limit|network|service|invalid|no_credentials"}
 
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/state/nix/profiles/home-manager/home-path/bin:$HOME/.nix-profile/bin"
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/state/nix/profiles/home-manager/home-path/bin:$HOME/.nix-profile/bin:$HOME/.local/bin"
 
 PROVIDER="${1:-}"
 FORCE=0
@@ -95,9 +95,10 @@ acquire_lock() {
   if mkdir "$LOCK_DIR" 2>/dev/null; then
     return 0
   fi
-  # A crashed fetch must not block forever: requests are bounded to ~25s.
+  # A crashed fetch must not block forever. A live Claude fetch can take ~70s
+  # (request, Claude Code renewal, retry), so only older locks are stale.
   age=$(($(date +%s) - $(stat -f '%m' "$LOCK_DIR" 2>/dev/null || stat -c '%Y' "$LOCK_DIR" 2>/dev/null || date +%s)))
-  if [ "$age" -gt 60 ]; then
+  if [ "$age" -gt 120 ]; then
     rmdir "$LOCK_DIR" 2>/dev/null
     mkdir "$LOCK_DIR" 2>/dev/null && return 0
   fi
@@ -141,7 +142,7 @@ load_credentials() {
       [ -n "$raw" ] || return 1
       TOKEN="$(printf '%s' "$raw" | "$JQ_BIN" -r '.claudeAiOauth.accessToken // empty' 2>/dev/null)"
       expires="$(printf '%s' "$raw" | "$JQ_BIN" -r '.claudeAiOauth.expiresAt // empty | if type == "number" then floor else empty end' 2>/dev/null)"
-      # Renewal belongs to Claude Code; an expired token is reported, not refreshed.
+      # Never send a token that was already expired when this fetch started.
       if [ -n "$TOKEN" ] && [ -n "$expires" ] && [ "$expires" -le $((NOW * 1000)) ]; then
         TOKEN=""
         return 2
@@ -157,6 +158,34 @@ load_credentials() {
   esac
 
   valid_secret "$TOKEN"
+}
+
+ask_claude_to_renew() (
+  local claude_bin pid elapsed
+  claude_bin="$(type -P claude)" || return 0
+
+  # Bash job control gives Claude its own process group, so a timed-out CLI
+  # and any child processes in that group can be stopped together.
+  set -m
+  "$claude_bin" auth status --json </dev/null &
+  pid=$!
+  for ((elapsed = 0; elapsed < 20; elapsed++)); do
+    kill -0 "$pid" || break
+    sleep 1
+  done
+  if kill -0 "$pid"; then
+    kill -KILL -- "-$pid"
+  fi
+  wait "$pid" || true
+) >/dev/null 2>&1
+
+reload_claude_credentials() {
+  # Even if the CLI exits unsuccessfully, re-read the credentials it owns.
+  ask_claude_to_renew
+  if ! load_credentials; then
+    record_status auth
+    exit 1
+  fi
 }
 
 # jq program turning one provider reply into the normalized windows object.
@@ -224,6 +253,24 @@ http_status_name() {
   esac
 }
 
+fetch_usage() {
+  # Secrets go through curl's stdin config, never through process arguments.
+  # --disable (must be first) ignores ~/.curlrc so no trace or retry can apply.
+  if ! HTTP_CODE="$(
+    {
+      printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
+      [ -n "$EXTRA_HEADER" ] && printf 'header = "%s"\n' "$EXTRA_HEADER"
+    } | "$CURL_BIN" --disable --config - --silent --retry 0 --proto '=https' --max-redirs 0 \
+        --connect-timeout 10 --max-time 25 --max-filesize 262144 \
+        --header 'Accept: application/json' --header 'User-Agent: QuotaShell/0.1' \
+        --header 'Cache-Control: no-store' \
+        --output "$BODY_FILE" --write-out '%{http_code}' "$URL" 2>/dev/null
+  )"; then
+    record_status network
+    exit 1
+  fi
+}
+
 fetch_due || exit 0
 acquire_lock || exit 0
 BODY_FILE=""
@@ -234,32 +281,25 @@ if ! fetch_due; then
 fi
 trap 'rm -f "$BODY_FILE"; rmdir "$LOCK_DIR" 2>/dev/null' EXIT
 
+CLAUDE_RENEWAL_ATTEMPTED=0
 load_credentials
 case "$?" in
   0) ;;
-  2) record_status auth; exit 1 ;;
+  2)
+    CLAUDE_RENEWAL_ATTEMPTED=1
+    reload_claude_credentials
+    ;;
   *) record_status no_credentials; exit 1 ;;
 esac
 
 BODY_FILE="$(mktemp "$CACHE_DIR/ai_quota_${PROVIDER}.body.XXXXXX")" || exit 1
+fetch_usage
 
-# Secrets go through curl's stdin config, never through process arguments.
-# --disable (must be first) ignores ~/.curlrc so no trace or retry can apply.
-HTTP_CODE="$(
-  {
-    printf 'header = "Authorization: Bearer %s"\n' "$TOKEN"
-    [ -n "$EXTRA_HEADER" ] && printf 'header = "%s"\n' "$EXTRA_HEADER"
-  } | "$CURL_BIN" --disable --config - --silent --retry 0 --proto '=https' --max-redirs 0 \
-      --connect-timeout 10 --max-time 25 --max-filesize 262144 \
-      --header 'Accept: application/json' --header 'User-Agent: QuotaShell/0.1' \
-      --header 'Cache-Control: no-store' \
-      --output "$BODY_FILE" --write-out '%{http_code}' "$URL" 2>/dev/null
-)"
-CURL_EXIT=$?
-
-if [ "$CURL_EXIT" -ne 0 ]; then
-  record_status network
-  exit 1
+if [ "$PROVIDER" = claude ] && [ "$HTTP_CODE" = 401 ] && [ "$CLAUDE_RENEWAL_ATTEMPTED" -eq 0 ]; then
+  reload_claude_credentials
+  # Don't parse the first response if the retry leaves the body empty.
+  : > "$BODY_FILE" || exit 1
+  fetch_usage
 fi
 
 case "$HTTP_CODE" in

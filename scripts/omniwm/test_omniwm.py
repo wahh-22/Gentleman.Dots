@@ -40,6 +40,154 @@ class ImportsTest(unittest.TestCase):
         self.assertTrue((ROOT / "omniwm.nix").is_file())
 
 
+class QuotaFetchTest(unittest.TestCase):
+    NOW = 1_700_000_000
+    OLD_SNAPSHOT = '\n{"fetched_at":1600000000,"windows":{"five_hour":{"used":13,"resets_at":null}}}\n'
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="omniwm quota fetch ; ")
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.bin = root / "bin"
+        self.bin.mkdir()
+        home = root / "home"
+        home.mkdir()
+        self.cache = root / "cache" / "omniwm"
+        self.cache.mkdir(parents=True)
+        self.state = root / "stubs"
+        self.state.mkdir()
+        (self.state / "events").touch()
+        self.script = root / "ai-quota-fetch.sh"
+        shutil.copyfile(CONFIG / "scripts/ai-quota-fetch.sh", self.script)
+        jq = shutil.which("jq")
+        self.assertIsNotNone(jq, "quota fetch tests require jq")
+        (self.bin / "jq").symlink_to(os.path.abspath(jq))
+        self.env = {
+            "HOME": str(home),
+            "XDG_CACHE_HOME": str(self.cache.parent),
+            "AI_QUOTA_NOW": str(self.NOW),
+            "AI_QUOTA_CODEX_AUTH": str(root / "codex.json"),
+            "AI_QUOTA_OPENCODE_AUTH": str(root / "opencode.json"),
+            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "STUB_STATE": str(self.state),
+        }
+        self.stub("security", r'''[ "$*" = 'find-generic-password -s Claude Code-credentials -w' ] || exit 91
+printf 'security\n' >> "$STUB_STATE/events"
+if [ -e "$STUB_STATE/renewed" ]; then
+  printf '{"claudeAiOauth":{"accessToken":"fixture-renewed","expiresAt":%s}}\n' "$(( (AI_QUOTA_NOW + 60) * 1000 ))"
+else
+  printf '{"claudeAiOauth":{"accessToken":"fixture-initial","expiresAt":%s}}\n' "$STUB_EXPIRES"
+fi''')
+        self.stub("claude", r'''[ "$#" -eq 3 ] && [ "$*" = 'auth status --json' ] || exit 91
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 92 ;; esac
+[ /dev/stdin -ef /dev/null ] || exit 93
+printf 'claude\n' >> "$STUB_STATE/events"
+printf 'mock CLI stdout\n'
+printf 'mock CLI stderr\n' >&2
+if [ "$STUB_CLAUDE" = hang ]; then exec /bin/sleep 120; fi
+if [ "$STUB_CLAUDE" = renew ]; then touch "$STUB_STATE/renewed"; fi''')
+        self.stub("curl", r'''[ "$1 $2 $3" = '--disable --config -' ] || exit 91
+case "$*" in *fixture-*) exit 92 ;; esac
+output=
+while [ "$#" -gt 1 ]; do
+  if [ "$1" = --output ]; then output="$2"; shift; fi
+  shift
+done
+IFS= read -r auth
+case "$1" in
+  'https://api.anthropic.com/api/oauth/usage?cedar_ember=1')
+    case "$auth" in
+      'header = "Authorization: Bearer fixture-initial"') variant=initial ;;
+      'header = "Authorization: Bearer fixture-renewed"') variant=renewed ;;
+      *) exit 93 ;;
+    esac
+    IFS= read -r header
+    [ "$header" = 'header = "anthropic-beta: oauth-2025-04-20"' ] || exit 94
+    body='{"five_hour":{"utilization":42,"resets_at":1700000100}}' ;;
+  https://chatgpt.com/backend-api/wham/usage)
+    [ "$auth" = 'header = "Authorization: Bearer fixture-codex"' ] || exit 95
+    IFS= read -r header
+    [ "$header" = 'header = "ChatGPT-Account-Id: fixture-account"' ] || exit 96
+    variant=openai ;;
+  https://opencode.ai/zen/go/v1/usage)
+    [ "$auth" = 'header = "Authorization: Bearer fixture-opencode"' ] || exit 97
+    variant=opencode-go ;;
+  *) exit 98 ;;
+esac
+printf 'curl %s\n' "$variant" >> "$STUB_STATE/events"
+code="$STUB_FIRST_CODE"
+if [ -e "$STUB_STATE/requested" ]; then code="$STUB_SECOND_CODE"; fi
+touch "$STUB_STATE/requested"
+if [ "$code" = 200 ]; then printf '%s' "$body" > "$output"; else printf '{}' > "$output"; fi
+printf '%s' "$code"''')
+
+    def stub(self, name, script):
+        path = self.bin / name
+        path.write_text("#!/bin/bash\nset -u\n" + script + "\n")
+        path.chmod(0o755)
+
+    def assert_fetch(self, events, *, provider="claude", expired=False, auth_failure=False,
+                     claude="renew", first=200, second=200):
+        snapshot = self.cache / f"ai_quota_{provider}.json"
+        snapshot.write_text(self.OLD_SNAPSHOT)
+        result = subprocess.run(
+            ["/bin/bash", str(self.script), provider],
+            env=dict(self.env, STUB_EXPIRES=str((self.NOW + (0 if expired else 60)) * 1000),
+                     STUB_CLAUDE=claude, STUB_FIRST_CODE=str(first), STUB_SECOND_CODE=str(second)),
+            text=True, capture_output=True, check=False, timeout=30,
+        )
+        self.assertEqual((result.stdout, result.stderr), ("", ""))
+        self.assertEqual((self.state / "events").read_text().splitlines(), events)
+        self.assertEqual(result.returncode, 1 if auth_failure else 0)
+        status = self.cache / f"ai_quota_{provider}.fetch"
+        self.assertEqual(json.loads(status.read_text()), {
+            "attempted_at": self.NOW, "status": "auth" if auth_failure else "ok",
+        })
+        if auth_failure:
+            self.assertEqual(snapshot.read_text(), self.OLD_SNAPSHOT)
+        else:
+            self.assertEqual(json.loads(snapshot.read_text()), {
+                "fetched_at": self.NOW, "windows": {"five_hour": {"used": 42, "resets_at": 1700000100}},
+            })
+
+    def test_expired_claude_token_is_reloaded_before_usage(self):
+        self.assert_fetch(["security", "claude", "security", "curl renewed"], expired=True)
+
+    def test_still_expired_claude_token_is_not_sent_to_usage(self):
+        self.assert_fetch(["security", "claude", "security"], expired=True,
+                          claude="no-renewal", auth_failure=True)
+
+    def test_claude_401_reloads_credentials_and_retries_usage(self):
+        self.assert_fetch(["security", "curl initial", "claude", "security", "curl renewed"], first=401)
+
+    def test_second_claude_401_preserves_snapshot_without_retrying_again(self):
+        self.assert_fetch(["security", "curl initial", "claude", "security", "curl renewed"],
+                          first=401, second=401, auth_failure=True)
+
+    def test_claude_401_after_expiry_recovery_does_not_trigger_another_renewal(self):
+        self.assert_fetch(["security", "claude", "security", "curl renewed"], expired=True,
+                          first=401, auth_failure=True)
+
+    def test_claude_renewal_is_bounded_when_cli_hangs(self):
+        self.assert_fetch(["security", "claude", "security"], expired=True,
+                          claude="hang", auth_failure=True)
+
+    def test_valid_claude_token_skips_renewal(self):
+        self.assert_fetch(["security", "curl initial"])
+
+    def test_openai_401_keeps_previous_snapshot_without_claude_renewal(self):
+        Path(self.env["AI_QUOTA_CODEX_AUTH"]).write_text(json.dumps({
+            "tokens": {"access_token": "fixture-codex", "account_id": "fixture-account"},
+        }))
+        self.assert_fetch(["curl openai"], provider="openai", first=401, auth_failure=True)
+
+    def test_opencode_go_401_keeps_previous_snapshot_without_claude_renewal(self):
+        Path(self.env["AI_QUOTA_OPENCODE_AUTH"]).write_text(json.dumps({
+            "opencode-go": {"type": "api", "key": "fixture-opencode"},
+        }))
+        self.assert_fetch(["curl opencode-go"], provider="opencode-go", first=401, auth_failure=True)
+
+
 class QuotaSummaryTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="omniwm quota test ; ")
