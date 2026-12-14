@@ -512,6 +512,70 @@ class QuotaPublicationTest(unittest.TestCase):
         for suffix in ('".fetched"', '".stale"', '"." .. window', '"." .. window .. ".resets"'):
             self.assertIn(f'published["ai." .. provider .. {suffix}] = ""', init)
 
+    def test_first_poll_reconciles_shell_vars_from_previous_config(self):
+        luau = shutil.which("luau")
+        if not luau:
+            self.skipTest("standalone Luau CLI unavailable")
+
+        stub = r'''
+local vars = {
+    ["ai.claude.stale"] = "auth",
+    ["ai.claude.five_hour.resets"] = "123",
+    ["ai.openai.seven_day"] = "25",
+    ["other.widget"] = "keep",
+}
+local poll
+local writes = {}
+local function noop() end
+local omniwm = {
+    command = noop,
+    on = noop,
+    keymap = { set = noop },
+    log = noop,
+    timer = function(opts, callback)
+        if opts.afterSeconds then poll = callback end
+    end,
+    launch = function(argv, callback)
+        assert(argv[4] == "ai-quota")
+        callback({ status = "exited", code = 0, stderr = "", stdout = [[
+claude fetched_at 1000
+claude five_hour 0 -
+opencode-go monthly 100 2000
+opencode-go stale network
+]] })
+    end,
+    dispatch = function(domain, action, key, value)
+        assert(domain == "shell" and writes[key] == nil, key)
+        writes[key] = action
+        if action == "set" then
+            vars[key] = value
+        else
+            assert(action == "unset", action)
+            vars[key] = nil
+        end
+    end,
+}
+'''
+        checks = r'''
+poll()
+assert(vars["ai.claude.stale"] == nil)
+assert(vars["ai.claude.five_hour.resets"] == nil)
+assert(vars["ai.openai.seven_day"] == nil)
+assert(vars["ai.claude.fetched"] == "1000")
+assert(vars["ai.claude.five_hour"] == "0")
+assert(vars["ai.opencode-go.monthly"] == "100")
+assert(vars["ai.opencode-go.monthly.resets"] == "2000")
+assert(vars["ai.opencode-go.stale"] == "network")
+assert(vars["other.widget"] == "keep")
+'''
+        with tempfile.TemporaryDirectory() as directory:
+            script = Path(directory) / "reload.luau"
+            script.write_text(stub + (CONFIG / "init.luau").read_text() + checks)
+            result = subprocess.run(
+                [luau, str(script)], cwd=directory,
+                text=True, capture_output=True, timeout=5, check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 class ActivationTest(unittest.TestCase):
     def setUp(self):
