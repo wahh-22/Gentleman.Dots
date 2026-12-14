@@ -295,6 +295,24 @@ esac''')
         }))
         self.assert_fetch(["curl opencode-go"], provider="opencode-go", first=401, auth_failure=True)
 
+    def test_real_gnu_stat_keeps_lock_at_120_seconds(self):
+        stat = shutil.which("gstat") or shutil.which("stat")
+        if not stat or "GNU coreutils" not in subprocess.run(
+            [stat, "--version"], capture_output=True, text=True, check=False,
+        ).stdout:
+            self.skipTest("GNU stat unavailable")
+        (self.bin / "stat").symlink_to(stat)
+        lock = self.cache / "ai_quota_claude.lock"
+        lock.mkdir()
+        mtime = self.NOW + 2 - 120  # setUp's date stub returns NOW + 2
+        os.utime(lock, (mtime, mtime))
+        result = subprocess.run(
+            ["/bin/bash", str(self.script), "claude"],
+            env=self.env, capture_output=True, timeout=5,
+        )
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, b"", b""))
+        self.assertTrue(lock.is_dir())
+        self.assertEqual((self.state / "events").read_bytes(), b"")
 
 class QuotaSummaryTest(unittest.TestCase):
     def setUp(self):
