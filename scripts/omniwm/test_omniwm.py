@@ -163,6 +163,15 @@ printf '%s' "$code"''')
     def test_expired_claude_token_is_reloaded_before_usage(self):
         self.assert_fetch(["security", "claude", "security", "curl renewed"], expired=True)
 
+    def test_renewal_prefers_native_claude_over_older_one_earlier_in_path(self):
+        # OmniWM starts with PATH=/usr/bin:/bin:..., so /opt/homebrew/bin (often a stale
+        # cask whose `auth status` doesn't persist the refresh) wins over ~/.local/bin.
+        native = Path(self.env["HOME"]) / ".local/bin"
+        native.mkdir(parents=True)
+        (self.bin / "claude").rename(native / "claude")
+        self.stub("claude", 'printf "stale claude\\n" >> "$STUB_STATE/events"')
+        self.assert_fetch(["security", "claude", "security", "curl renewed"], expired=True)
+
     def test_still_expired_claude_token_is_not_sent_to_usage(self):
         self.assert_fetch(["security", "claude", "security"], expired=True,
                           claude="no-renewal", auth_failure=True)

@@ -189,7 +189,11 @@ load_credentials() {
 
 ask_claude_to_renew() (
   local claude_bin pid elapsed
-  claude_bin="$(type -P claude)" || return 0
+  # Prefer the native, self-updating install: OmniWM's minimal PATH puts
+  # /opt/homebrew/bin first, and an old cask's `auth status` may exit before
+  # the refreshed token is saved (fixed in Claude Code 2.1.317).
+  claude_bin="$HOME/.local/bin/claude"
+  [ -x "$claude_bin" ] || claude_bin="$(type -P claude)" || return 0
 
   # Bash job control gives Claude its own process group, so a timed-out CLI
   # and any child processes in that group can be stopped together.
