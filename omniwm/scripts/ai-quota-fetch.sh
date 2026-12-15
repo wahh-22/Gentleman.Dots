@@ -104,7 +104,7 @@ acquire_lock() {
   current="$(date +%s)" || return 1
   [[ "$current" =~ ^[0-9]+$ ]] || return 1
   # A crashed fetch must not block forever. Other providers make one request
-  # (~25s); a live Claude fetch can take ~70s (request, Claude Code renewal,
+  # (~25s); a live Claude fetch can take ~100s (request, Claude Code renewal,
   # retry), so its locks are only stale after 120s.
   stale_after=60
   [ "$PROVIDER" = claude ] && stale_after=120
@@ -187,20 +187,34 @@ load_credentials() {
   valid_secret "$TOKEN"
 }
 
+# Usage: ask_claude_to_renew <status|request>
+#   status:  `claude auth status`, which costs nothing but does not always renew
+#            an expired token (seen with Claude Code 2.1.346).
+#   request: one tiny Haiku request without tools, MCP or a saved session; any
+#            real request makes Claude Code renew and save its token first.
 ask_claude_to_renew() (
-  local claude_bin pid elapsed
+  local claude_bin pid elapsed limit=20
   # Prefer the native, self-updating install: OmniWM's minimal PATH puts
   # /opt/homebrew/bin first, and an old cask's `auth status` may exit before
   # the refreshed token is saved (fixed in Claude Code 2.1.317).
   claude_bin="$HOME/.local/bin/claude"
   [ -x "$claude_bin" ] || claude_bin="$(type -P claude)" || return 0
+  # A relative PATH entry must still resolve after leaving this directory.
+  case "$claude_bin" in /*) ;; *) claude_bin="$PWD/$claude_bin" ;; esac
+  cd / || return 0
 
   # Bash job control gives Claude its own process group, so a timed-out CLI
   # and any child processes in that group can be stopped together.
   set -m
-  "$claude_bin" auth status --json </dev/null &
+  if [ "$1" = request ]; then
+    limit=30
+    "$claude_bin" -p 'Reply with just: ok' --model haiku --tools '' --strict-mcp-config \
+      --no-session-persistence --disable-slash-commands </dev/null &
+  else
+    "$claude_bin" auth status --json </dev/null &
+  fi
   pid=$!
-  for ((elapsed = 0; elapsed < 20; elapsed++)); do
+  for ((elapsed = 0; elapsed < limit; elapsed++)); do
     kill -0 "$pid" || break
     sleep 1
   done
@@ -210,10 +224,23 @@ ask_claude_to_renew() (
   wait "$pid" || true
 ) >/dev/null 2>&1
 
-reload_claude_credentials() {
+# Call through without_xtrace: it compares tokens.
+renew_claude_credentials() {
+  local previous="$TOKEN" result=0
   # Even if the CLI exits unsuccessfully, re-read the credentials it owns.
-  ask_claude_to_renew
-  if ! without_xtrace load_credentials fresh; then
+  ask_claude_to_renew status
+  load_credentials fresh || result=$?
+  # Still expired, or the token the API just rejected: make a real request.
+  if [ "$result" -eq 2 ] || { [ "$result" -eq 0 ] && [ "$TOKEN" = "$previous" ]; }; then
+    ask_claude_to_renew request
+    result=0
+    load_credentials fresh || result=$?
+  fi
+  return "$result"
+}
+
+reload_claude_credentials() {
+  if ! without_xtrace renew_claude_credentials; then
     record_status auth
     exit 1
   fi

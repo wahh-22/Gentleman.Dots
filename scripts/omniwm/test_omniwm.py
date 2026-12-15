@@ -79,9 +79,16 @@ if [ -e "$STUB_STATE/renewed" ]; then
 else
   printf '{"claudeAiOauth":{"accessToken":"fixture-initial","expiresAt":%s}}\n' "$STUB_EXPIRES"
 fi''')
-        self.stub("claude", r'''[ "$#" -eq 3 ] && [ "$*" = 'auth status --json' ] || exit 91
-case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 92 ;; esac
+        self.stub("claude", r'''case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 92 ;; esac
 [ /dev/stdin -ef /dev/null ] || exit 93
+if [ "$#" -eq 9 ] && [ "$1" = -p ] && [ "$2" = 'Reply with just: ok' ] && [ "$3 $4 $5" = '--model haiku --tools' ] && [ -z "$6" ] \
+   && [ "${*:7}" = '--strict-mcp-config --no-session-persistence --disable-slash-commands' ]; then
+  printf 'claude request\n' >> "$STUB_STATE/events"
+  printf 'ok\n'
+  if [ "$STUB_CLAUDE" = renew-on-request ]; then touch "$STUB_STATE/renewed"; fi
+  exit 0
+fi
+[ "$#" -eq 3 ] && [ "$*" = 'auth status --json' ] || exit 91
 printf 'claude\n' >> "$STUB_STATE/events"
 printf 'mock CLI stdout\n'
 printf 'mock CLI stderr\n' >&2
@@ -172,8 +179,42 @@ printf '%s' "$code"''')
         self.stub("claude", 'printf "stale claude\\n" >> "$STUB_STATE/events"')
         self.assert_fetch(["security", "claude", "security", "curl renewed"], expired=True)
 
+    def test_status_that_leaves_token_expired_falls_back_to_a_request(self):
+        # `claude auth status` stopped renewing an expired token; a real request does.
+        self.assert_fetch(["security", "claude", "security", "claude request", "security",
+                           "curl renewed"], expired=True, claude="renew-on-request")
+
+    def test_claude_401_with_unchanged_token_falls_back_to_a_request(self):
+        self.assert_fetch(["security", "curl initial", "claude", "security", "claude request",
+                           "security", "curl renewed"], first=401, claude="renew-on-request")
+
+    def test_relative_path_claude_survives_neutral_working_directory(self):
+        cwd = self.bin.parent
+        name = f"omniwm-relative-stub-{cwd.name.rsplit(None, 1)[-1]}"
+        relative = cwd / name
+        relative.mkdir()
+        (self.bin / "claude").rename(relative / "claude")
+        self.assertFalse((Path("/") / name / "claude").exists())
+        env = dict(self.env, PATH=f"{name}:{self.env['PATH']}",
+                   STUB_EXPIRES=str(self.NOW * 1000), STUB_CLAUDE="renew",
+                   STUB_FIRST_CODE="200", STUB_SECOND_CODE="200")
+        lookup = subprocess.run(["/bin/bash", "-c", "type -P claude"],
+                                cwd=cwd, env=env, capture_output=True, check=False)
+        self.assertEqual((lookup.returncode, lookup.stdout, lookup.stderr),
+                         (0, f"{name}/claude\n".encode(), b""))
+        result = subprocess.run(["/bin/bash", str(self.script), "claude"],
+                                cwd=cwd, env=env, capture_output=True, timeout=10)
+        events = (self.state / "events").read_text().splitlines()
+        self.assertEqual((result.returncode, result.stdout, result.stderr, events),
+                         (0, b"", b"", ["security", "claude", "security", "curl renewed"]))
+
+    def test_no_renewal_after_401_preserves_snapshot_without_looping(self):
+        self.assert_fetch(["security", "curl initial", "claude", "security",
+                           "claude request", "security", "curl initial"],
+                          first=401, second=401, claude="no-renewal", auth_failure=True)
+
     def test_still_expired_claude_token_is_not_sent_to_usage(self):
-        self.assert_fetch(["security", "claude", "security"], expired=True,
+        self.assert_fetch(["security", "claude", "security", "claude request", "security"], expired=True,
                           claude="no-renewal", auth_failure=True)
 
     def test_claude_401_reloads_credentials_and_retries_usage(self):
@@ -188,12 +229,12 @@ printf '%s' "$code"''')
                           first=401, auth_failure=True)
 
     def test_claude_renewal_is_bounded_when_cli_hangs(self):
-        self.assert_fetch(["security", "claude", "security"], expired=True,
-                          claude="hang", auth_failure=True)
+        self.assert_fetch(["security", "claude", "security", "claude request", "security"],
+                          expired=True, claude="hang", auth_failure=True)
 
     def test_claude_renewal_cleans_up_a_child_left_in_its_process_group(self):
-        self.assert_fetch(["security", "claude", "security"], expired=True,
-                          claude="exit-with-child", auth_failure=True)
+        self.assert_fetch(["security", "claude", "security", "claude request", "security"],
+                          expired=True, claude="exit-with-child", auth_failure=True)
         pid = int((self.state / "claude-child").read_text())
         child = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], env=self.env,
                                text=True, capture_output=True, check=False)
@@ -219,7 +260,7 @@ exit 1''')
         )
         self.assertEqual((result.returncode, result.stdout, result.stderr), (1, b"", b""))
         self.assertEqual((self.state / "events").read_text().splitlines(),
-                         ["security", "curl initial", "claude", "security"])
+                         ["security", "curl initial", "claude", "security", "claude", "security"])
         self.assertEqual(snapshot.read_bytes(), self.OLD_SNAPSHOT.encode())
         self.assertEqual(json.loads((self.cache / "ai_quota_claude.fetch").read_text())
                          ["status"], "auth")
