@@ -15,6 +15,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ACTIVATION = ROOT / "scripts/omniwm/activate.sh"
 CONFIG = ROOT / "omniwm"
+SHELL = CONFIG / "shell"
+PROFILE_WIDGETS = SHELL / "gentleman/widgets"
+RETIRED_WIDGETS = {
+    "battery-details", "battery-details-center", "clock", "clock-center",
+    "control-center", "control-center-center", "stats", "stats-center",
+    "volume", "volume-center", "wifi", "wifi-center",
+}
+# Bundled widget names from OmniWM's ShellDefault/widgets, not the local install.
+DEFAULT_WIDGETS = {
+    "active-window", "app-menu", "apple-menu", "battery", "battery-details",
+    "bluetooth", "calendar", "clock", "command-palette", "control-center",
+    "effects-lab", "focus-ribbon", "hidden-bar", "hidden-bar-menu", "input-source",
+    "launcher", "media", "notifications", "omniwm", "privacy", "scratchpads",
+    "stats", "status-item", "system-stats", "volume", "weather", "wifi",
+    "wifi-networks", "workspaces", "world-clock",
+}
 LABELS = (
     "com.asmvik.yabai",
     "com.koekeishiya.yabai",
@@ -38,6 +54,55 @@ class ImportsTest(unittest.TestCase):
             "./raycast.nix",
         ])
         self.assertTrue((ROOT / "omniwm.nix").is_file())
+
+
+class ShellWidgetsTest(unittest.TestCase):
+    def test_profile_widgets_do_not_shadow_defaults_or_retain_retired_copies(self):
+        names = {path.name for path in PROFILE_WIDGETS.iterdir() if path.is_dir()}
+        self.assertEqual(names & (DEFAULT_WIDGETS | RETIRED_WIDGETS), set())
+
+    def test_bar_lanes_name_only_existing_profile_widgets(self):
+        config = (SHELL / "shell.luau").read_text()
+        for lane in ("leading", "center", "trailing"):
+            with self.subTest(lane=lane):
+                entries = re.search(rf"\b{lane}\s*=\s*\{{([^}}]*)\}}", config).group(1)
+                names = re.findall(r'"([\w-]+)"', entries)
+                self.assertTrue(names)
+                for name in names:
+                    self.assertTrue(name.startswith("night-"), name)
+                    self.assertTrue((PROFILE_WIDGETS / name / "init.luau").is_file(), name)
+
+    def test_every_profile_widget_guards_its_render(self):
+        entries = sorted(PROFILE_WIDGETS.glob("*/init.luau"))
+        self.assertTrue(entries)
+        unguarded = [path.parent.name for path in entries
+                     if not re.search(r"\brender\s*=\s*guard\.render\(", path.read_text())]
+        self.assertEqual(unguarded, [])
+
+    @unittest.skipUnless(shutil.which("luau"), "standalone Luau CLI unavailable")
+    def test_guard_contains_errors_raised_by_the_fallbacks_themselves(self):
+        script = """
+local function fail() error("injected failure") end
+local ui = { symbol = fail, text = fail, row = fail, box = function(props) return props end }
+local function require(_) return { isMainBar = function() return true end } end
+local guard = (function()
+%s
+end)()
+assert(type(guard.render("render", false, { symbol = "wifi", draw = fail })({})) == "table")
+assert(type(guard.popout("popout", { popout = fail })({})) == "table")
+""" % (SHELL / "gentleman/lib/guard.luau").read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "guard.luau"
+            path.write_text(script)
+            result = subprocess.run(["luau", str(path)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_widgets_do_not_use_the_l10n_helper_removed_in_omniwm_0_9_7(self):
+        # A widget calling a missing API draws a warning sign, and OmniWM then
+        # falls back to its own unthemed widget on every monitor.
+        users = [str(path.relative_to(CONFIG)) for path in sorted((CONFIG / "shell").rglob("*.luau"))
+                 if "omniwm.l10n" in path.read_text()]
+        self.assertEqual(users, [])
 
 
 class QuotaFetchTest(unittest.TestCase):
@@ -873,6 +938,7 @@ esac''')
         self.mock("activateSettings", '''printf 'activateSettings %s\\n' "$*" >> "$MOCK_LOG"
 exit 1''')
         script = script.replace(defaults, "defaults").replace(activate_settings, "activateSettings")
+        script = script.replace("/usr/bin/rm", "/bin/rm")
         # Read-only evaluation computes the store path without importing the tree.
         script, sources = re.subn(r'(copyOmniWMConfig )"/nix/store/[^"]+-omniwm"',
                                   lambda match: match[1] + shlex.quote(str(CONFIG)), script)
@@ -885,17 +951,36 @@ exit 1''')
         settings = target / "settings.luau"
         settings.write_bytes(b"app changes\n")
         settings.chmod(0o444)
+        widgets = target / "shell/gentleman/widgets"
+        for name in sorted(RETIRED_WIDGETS | {"volume-local"}):
+            folder = widgets / name
+            folder.mkdir(parents=True)
+            (folder / "init.luau").write_text("-- pre-existing widget\n")
+        # Only repo-installed files are retired: user files, a plain file and a
+        # linked folder with a retired name must survive.
+        (widgets / "wifi/notes.txt").write_text("user notes\n")
+        shutil.rmtree(widgets / "stats")
+        (widgets / "stats").write_text("user file\n")
+        shared = self.root / "shared volume"
+        shutil.move(widgets / "volume", shared)
+        (widgets / "volume").symlink_to(shared, target_is_directory=True)
+        upstream_volume = target / "shell/default/widgets/volume/init.luau"
+        upstream_volume.parent.mkdir(parents=True)
+        upstream_volume.write_text("-- OmniWM-owned widget\n")
 
         def run_config(**overrides):
             result = subprocess.run(["/bin/bash", "-e", "-c", script],
                                     env=dict(self.env, **overrides), text=True,
                                     capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(result.stderr, "")
 
         run_config(DRY_RUN_CMD="echo")
         self.assertEqual(settings.read_bytes(), b"app changes\n")
         self.assertFalse((target / "shell/shell.luau").exists())
         self.assertEqual(self.log.read_text(), "")
+        self.assertEqual({path.name for path in widgets.iterdir()}, RETIRED_WIDGETS | {"volume-local"})
 
         run_config()
         self.assertEqual(self.log.read_text().splitlines(), [
@@ -907,13 +992,22 @@ exit 1''')
             "activateSettings -u",
         ])
         self.assertEqual(sentinel.read_bytes(), b"app-owned file\n")
+        self.assertEqual(upstream_volume.read_text(), "-- OmniWM-owned widget\n")
+        self.assertEqual((widgets / "volume-local/init.luau").read_text(), "-- pre-existing widget\n")
+        self.assertEqual(RETIRED_WIDGETS & {path.name for path in widgets.iterdir()}, {"wifi", "stats", "volume"})
+        self.assertEqual([path.name for path in (widgets / "wifi").iterdir()], ["notes.txt"])
+        self.assertEqual((widgets / "stats").read_text(), "user file\n")
+        self.assertEqual((shared / "init.luau").read_text(), "-- pre-existing widget\n")
         self.assertEqual(self.settings.read_text(), "# GUI-owned sentinel\n")
-        files = {path.relative_to(CONFIG) for path in CONFIG.rglob("*") if path.is_file()}
+        # Retired copies are intentionally absent from the installed manifest.
+        retired_paths = {Path("shell/gentleman/widgets") / name for name in RETIRED_WIDGETS}
+        files = {path.relative_to(CONFIG) for path in CONFIG.rglob("*")
+                 if path.is_file() and path.relative_to(CONFIG).parent not in retired_paths}
         self.assertLessEqual({Path(p) for p in (
             "init.luau", "settings.luau", "shell/shell.luau", "shell/gentleman/lib/night.luau",
             "shell/gentleman/lib/look.luau", "shell/gentleman/themes/gentleman-blue.luau",
-            "shell/gentleman/widgets/clock/init.luau",
-            "shell/gentleman/widgets/clock-center/init.luau",
+            "shell/gentleman/widgets/night-clock/init.luau",
+            "shell/gentleman/widgets/night-clock-center/init.luau",
             "shell/gentleman/widgets/night-ai/init.luau",
             "shell/gentleman/widgets/night-ai-center/init.luau",
             "scripts/ai-quota.sh", "scripts/ai-quota-fetch.sh",

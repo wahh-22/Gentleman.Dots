@@ -2,7 +2,6 @@
 -- Palette roles come from themes/gentleman-blue.luau:
 --   accent = cyan #5CE1FF, tertiaryAccent = blue #347AFF, foreground = #DBE9FF.
 
-local look = require("./look")
 local M = {}
 
 M.FONT = "Kode Mono"
@@ -265,7 +264,7 @@ local function providerDivider()
     return ui.box{ w = 1, h = 14, fill = "tertiaryAccent/0.45" }
 end
 
-function M.ai(ctx)
+function M.ai(ctx, protect)
     local row = { gap = 12, align = "center" }
     local vars = ctx.data.vars or {}
     local anyStale = false
@@ -298,7 +297,7 @@ function M.ai(ctx)
     row.help = if anyStale then "AI quota — some readings are stale (!); click to see why, right-click to refresh"
         else "AI quota used — click for details, right-click to refresh"
     row.onClick = ui.popout
-    row.onRightClick = refreshAIQuota
+    row.onRightClick = protect(refreshAIQuota)
     return ui.row(row)
 end
 
@@ -316,7 +315,8 @@ local function quotaReset(now: number, reset: number?): string
     return "renews " .. when .. " · in " .. left
 end
 
-function M.aiPopout(ctx)
+function M.aiPopout(ctx, protect)
+    local look = require("./look")
     local width = look.width
     local panel = { w = width + 28, look.heading("AI Quota", width) }
     local vars = ctx.data.vars or {}
@@ -378,7 +378,7 @@ function M.aiPopout(ctx)
             look.text{ text = "No quota data", size = 13, color = "mutedForeground" } }
     end
     panel[#panel + 1] = ui.row{ w = width, gap = 8, pad = 6, radius = look.radius(8), hover = look.hover,
-        onClick = refreshAIQuota,
+        onClick = protect(refreshAIQuota),
         look.glyph{ name = "arrow.clockwise", w = 16, h = 16, color = "accent" },
         look.text{ text = "Refresh", size = 13 } }
     return look.panel(ctx, panel)

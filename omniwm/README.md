@@ -2,7 +2,7 @@
 
 - `settings.luau` defines the workspaces, window rules, gaps, borders, and key bindings.
 - `init.luau` exports `open-notification-center`, which uses `osascript` to press the **Ctrl+Option+N** shortcut set by Home Manager.
-- `shell/shell.luau` assembles the Night City workspace bar. `shell/gentleman/` holds the `gentleman-blue` theme, its Luau helpers, and the widgets the bar uses. Left-click the clock to open Notification Center; right-click it for OmniWM's calendar.
+- `shell/shell.luau` assembles the Night City workspace bar. The profile draws its own system status buttons; their panels come directly from OmniWM and update with the app. Left-click the clock to open Notification Center; right-click it for OmniWM's calendar. A static icon with an “unavailable” tooltip means the widget could not render. System panel shortcuts still work if the panel is available. Each affected widget logs its first error; see `/usr/bin/log show --last 10m --info --predicate 'process == "OmniWM"'`.
 
 ## AI quota readout
 
@@ -35,4 +35,4 @@ Home Manager copies this tree into `~/.config/omniwm/` on every switch. The mana
 cp "$HOME/.config/omniwm/settings.luau" omniwm/settings.luau
 ```
 
-For shell changes, copy the corresponding files from `~/.config/omniwm/shell/` back to `omniwm/shell/`. Leave the app-managed `shell/default/` out of the repo. Widget copies from OmniWM 0.9.0's default widgets are GPL-2.0 (see their SPDX headers) and do not receive upstream updates automatically.
+For shell changes, copy the corresponding files from `~/.config/omniwm/shell/` back to `omniwm/shell/`. Leave the app-managed `shell/default/` out of the repo. Home Manager removes the retired system widget copies from the Gentleman profile so they no longer shadow OmniWM's panels.

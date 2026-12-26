@@ -42,6 +42,16 @@ in
           done
         }
         copyOmniWMConfig "${./omniwm}" "$HOME/.config/omniwm"
+
+        # Retire only the old copied widgets; unshadow the app-managed panels.
+        for widget in battery-details battery-details-center clock clock-center \
+          control-center control-center-center stats stats-center volume volume-center wifi wifi-center; do
+          retired="$HOME/.config/omniwm/shell/gentleman/widgets/$widget"
+          if [ -L "''${retired%/*}" ] || [ -L "$retired" ] || [ ! -d "$retired" ]; then continue; fi
+          # Only the files this repo installed; anything the user added stays.
+          ${pkgs.coreutils}/bin/rm -f -- "$retired/init.luau" "$retired/settings.luau"
+          ${pkgs.coreutils}/bin/rmdir -- "$retired" 2>/dev/null || true
+        done
       )
 
       # Trackpad: OmniWM owns horizontal swipes (4 fingers switch workspaces,

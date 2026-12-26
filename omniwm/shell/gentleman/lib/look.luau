@@ -1,6 +1,6 @@
 -- gentleman profile look: OmniWM's bundled skin restyled as a Night City HUD.
--- A lib file in a profile replaces OmniWM's file of the same name, so every
--- widget (copied or default) that requires "../lib/look" uses this one.
+-- This overrides OmniWM's look for widgets loaded from the profile or
+-- the app-managed default layer that require "../lib/look".
 --   * all text in Kode Mono (bundled in gentleman/fonts/)
 --   * secondary text and bar icons in blue #347AFF (tertiaryAccent)
 --   * cyan hover highlight
